@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 486753340f0ae064f9cc720be69c24db, type: 3}
+  m_Name: SlotMachineConfig
+  m_EditorClassIdentifier: SlotGame::SlotGame.SlotMachineConfig
+  _symbols:
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: 163e5f79484278e498c41a42a07784ec, type: 2}
+  - {fileID: 11400000, guid: c8d39067944356345b20cc6ed393418d, type: 2}
+  - {fileID: 11400000, guid: 257015411fb96254198f04f93e079c98, type: 2}
+  _reelStrip:
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: 163e5f79484278e498c41a42a07784ec, type: 2}
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: c8d39067944356345b20cc6ed393418d, type: 2}
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: 163e5f79484278e498c41a42a07784ec, type: 2}
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: 257015411fb96254198f04f93e079c98, type: 2}
+  - {fileID: 11400000, guid: c8d39067944356345b20cc6ed393418d, type: 2}
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: 163e5f79484278e498c41a42a07784ec, type: 2}
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: c8d39067944356345b20cc6ed393418d, type: 2}
+  - {fileID: 11400000, guid: 7520bdcf5d6535440ad63469421709cf, type: 2}
+  - {fileID: 11400000, guid: 163e5f79484278e498c41a42a07784ec, type: 2}
+  - {fileID: 11400000, guid: 257015411fb96254198f04f93e079c98, type: 2}
+  _bets: 0a0000003200000064000000
+  _startingBalance: 1000
+  _freeSpinMultiplier: 2
