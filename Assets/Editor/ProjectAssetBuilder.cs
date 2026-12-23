@@ -31,6 +31,7 @@ namespace SlotGame.EditorTools
         [MenuItem("Slot Game/Rebuild Assets and Scene")]
         public static void BuildAll()
         {
+            ConfigureProject();
             ConfigureSprites();
             CreateConfig();
             CreateLeverAnimation();
@@ -41,6 +42,20 @@ namespace SlotGame.EditorTools
             CreatePopupPrefab();
             AssetDatabase.SaveAssets();
             SceneBuilder.Build();
+        }
+
+        private static void ConfigureProject()
+        {
+            PlayerSettings.companyName = "Raghav Rana";
+            PlayerSettings.productName = "Jackpot";
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.defaultWebScreenWidth = 1280;
+            PlayerSettings.defaultWebScreenHeight = 720;
+
+            // The game reads the Space key through UnityEngine.Input. 0 selects that input system,
+            // and this setting has no public API.
+            Object settings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0];
+            SetField(settings, "activeInputHandler", 0);
         }
 
         private static void ConfigureSprites()

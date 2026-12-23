@@ -162,7 +162,7 @@ namespace SlotGame.EditorTools
 
         private static PaytableView CreatePaytable(Transform canvas)
         {
-            RectTransform root = CreateRect("Paytable", canvas, new Vector2(782f, 60f), new Vector2(330f, 420f));
+            RectTransform root = CreateRect("Paytable", canvas, new Vector2(796f, 60f), new Vector2(330f, 420f));
             CreateText("Title", root, new Vector2(0f, 180f), new Vector2(330f, 50f), 36f, Gold, "WIN = BET x");
 
             RectTransform rows = CreateRect("Rows", root, new Vector2(0f, -30f), new Vector2(330f, 330f));
