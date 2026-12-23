@@ -1,0 +1,10 @@
+{
+    "name": "SlotGame",
+    "rootNamespace": "SlotGame",
+    "references": [
+        "SlotGame.Core",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "autoReferenced": true
+}
