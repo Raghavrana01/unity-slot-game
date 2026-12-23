@@ -3,20 +3,24 @@ using UnityEngine.UI;
 
 namespace SlotGame
 {
-    /// <summary>The row of bulbs around the machine. Every third bulb is lit and the pattern moves along.</summary>
+    /// <summary>
+    /// The bulbs and neon tubes on the machine. The machine picture shows them switched on; this
+    /// adds the glow, which chases around the arch and breathes in the tubes.
+    /// </summary>
     public sealed class MarqueeLights : MonoBehaviour
     {
-        private const int Gap = 3;
-        private const float DimBrightness = 0.25f;
+        private const int Gap = 5;
+        private const float CalmBreath = 0.12f;
+        private const float ExcitedBreath = 0.35f;
 
         [SerializeField] private Image[] _bulbs;
-        [SerializeField] private Color[] _colors;
-        [SerializeField, Min(0f)] private float _calmSpeed = 4f;
-        [SerializeField, Min(0f)] private float _excitedSpeed = 16f;
+        [SerializeField] private Image _neon;
+        [SerializeField, Min(0f)] private float _calmSpeed = 5f;
+        [SerializeField, Min(0f)] private float _excitedSpeed = 22f;
 
         private float _position;
-        private int _shownStep = -1;
         private float _excitedUntil;
+        private float _excitement;
 
         /// <summary>Makes the lights race for a while.</summary>
         public void Excite(float seconds)
@@ -26,21 +30,25 @@ namespace SlotGame
 
         private void Update()
         {
-            _position += Time.deltaTime * (Time.time < _excitedUntil ? _excitedSpeed : _calmSpeed);
-            int step = (int)_position;
-            if (step == _shownStep)
-            {
-                return;
-            }
+            _excitement = Mathf.MoveTowards(_excitement, Time.time < _excitedUntil ? 1f : 0f, Time.deltaTime * 3f);
+            _position += Time.deltaTime * Mathf.Lerp(_calmSpeed, _excitedSpeed, _excitement);
 
-            _shownStep = step;
             for (int i = 0; i < _bulbs.Length; i++)
             {
-                Color color = _colors[i % _colors.Length];
-                bool isLit = (i + step) % Gap == 0;
-                _bulbs[i].color = isLit ? color : new Color(
-                    color.r * DimBrightness, color.g * DimBrightness, color.b * DimBrightness);
+                // How far this bulb is behind the moving light: 0 is right at the front.
+                float behind = Mathf.Repeat(_position - i, Gap) / Gap;
+                SetAlpha(_bulbs[i], Mathf.Lerp(0.12f, 0.95f, (1f - behind) * (1f - behind)));
             }
+
+            float breath = Mathf.Sin(Time.time * Mathf.Lerp(1.6f, 14f, _excitement)) * 0.5f + 0.5f;
+            SetAlpha(_neon, 1f - breath * Mathf.Lerp(CalmBreath, ExcitedBreath, _excitement));
+        }
+
+        private static void SetAlpha(Graphic graphic, float alpha)
+        {
+            Color color = graphic.color;
+            color.a = alpha;
+            graphic.color = color;
         }
     }
 }

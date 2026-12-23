@@ -7,11 +7,13 @@ namespace SlotGame
     public sealed class CoinShower : MonoBehaviour
     {
         private const int MaxCoins = 150;
-        private const float Gravity = 2600f;
+        private const float Gravity = 2300f;
 
         [SerializeField] private Image _coinPrefab;
+        [Tooltip("The coin at each step of half a turn.")]
+        [SerializeField] private Sprite[] _turningCoin;
 
-        private readonly RectTransform[] _coins = new RectTransform[MaxCoins];
+        private readonly Image[] _coins = new Image[MaxCoins];
         private readonly Vector2[] _speeds = new Vector2[MaxCoins];
         private readonly float[] _spins = new float[MaxCoins];
         private int _next;
@@ -21,7 +23,7 @@ namespace SlotGame
         {
             for (int i = 0; i < MaxCoins; i++)
             {
-                _coins[i] = Instantiate(_coinPrefab, transform).rectTransform;
+                _coins[i] = Instantiate(_coinPrefab, transform);
                 _coins[i].gameObject.SetActive(false);
             }
         }
@@ -31,11 +33,13 @@ namespace SlotGame
             _floor = -((RectTransform)transform).rect.height / 2f - 100f;
             for (int i = 0; i < Mathf.Min(count, MaxCoins); i++)
             {
-                _coins[_next].gameObject.SetActive(true);
-                _coins[_next].anchoredPosition = new Vector2(Random.Range(-260f, 260f), Random.Range(-420f, -260f));
-                _coins[_next].localScale = Vector3.one * Random.Range(0.7f, 1.2f);
-                _speeds[_next] = new Vector2(Random.Range(-720f, 720f), Random.Range(1100f, 2100f));
-                _spins[_next] = Random.Range(6f, 16f);
+                RectTransform coin = _coins[_next].rectTransform;
+                coin.gameObject.SetActive(true);
+                coin.anchoredPosition = new Vector2(Random.Range(-420f, 420f), Random.Range(-620f, -480f));
+                coin.localScale = Vector3.one * Random.Range(0.6f, 1.35f);
+                coin.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-40f, 40f));
+                _speeds[_next] = new Vector2(Random.Range(-560f, 560f), Random.Range(1250f, 2150f));
+                _spins[_next] = Random.Range(12f, 34f);
                 _next = (_next + 1) % MaxCoins;
             }
         }
@@ -45,18 +49,16 @@ namespace SlotGame
             float step = Mathf.Min(Time.deltaTime, 0.05f);
             for (int i = 0; i < MaxCoins; i++)
             {
-                RectTransform coin = _coins[i];
+                Image coin = _coins[i];
                 if (!coin.gameObject.activeSelf)
                 {
                     continue;
                 }
 
                 _speeds[i].y -= Gravity * step;
-                coin.anchoredPosition += _speeds[i] * step;
-
-                // Squeezing the width looks like the coin turning over.
-                coin.localScale = new Vector3(coin.localScale.y * Mathf.Cos(Time.time * _spins[i]), coin.localScale.y, 1f);
-                if (coin.anchoredPosition.y < _floor)
+                coin.rectTransform.anchoredPosition += _speeds[i] * step;
+                coin.sprite = _turningCoin[(int)(Time.time * _spins[i] + i) % _turningCoin.Length];
+                if (coin.rectTransform.anchoredPosition.y < _floor)
                 {
                     coin.gameObject.SetActive(false);
                 }
