@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Bar
   m_EditorClassIdentifier: SlotGame::SlotGame.SymbolDefinition
   _sprite: {fileID: 21300000, guid: 715d79a99b48ff6419eb470b00b74d68, type: 3}
-  _payoutMultiplier: 20
+  _payoutMultiplier: 15
   _freeSpins: 0
