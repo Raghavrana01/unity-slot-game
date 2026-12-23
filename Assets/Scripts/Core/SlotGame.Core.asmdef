@@ -1,0 +1,7 @@
+{
+    "name": "SlotGame.Core",
+    "rootNamespace": "SlotGame.Core",
+    "references": [],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}
