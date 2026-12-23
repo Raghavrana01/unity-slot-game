@@ -26,7 +26,11 @@ namespace SlotGame
 
         public void PlayPull()
         {
-            _animator.SetTrigger(PullTrigger);
+            // Each art style has its own lever, and the hidden one has nothing to play.
+            if (isActiveAndEnabled)
+            {
+                _animator.SetTrigger(PullTrigger);
+            }
         }
     }
 }

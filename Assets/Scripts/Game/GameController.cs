@@ -15,18 +15,21 @@ namespace SlotGame
 
         [Header("Views")]
         [SerializeField] private ReelView[] _reels;
-        [SerializeField] private LeverView _lever;
+        [SerializeField] private LeverView[] _levers;
         [SerializeField] private HudView _hud;
         [SerializeField] private PaytableView _paytable;
         [SerializeField] private ConfirmPopup _popup;
+        [SerializeField] private SettingsView _settings;
+        [SerializeField] private ArtSwitcher _art;
         [SerializeField] private DoubleOrNothingView _double;
+        [SerializeField] private AceChallengeView _ace;
         [SerializeField] private CasinoEffects _effects;
         [SerializeField] private SoundPlayer _sounds;
 
         [Header("Timing, in seconds")]
-        [SerializeField, Min(0.1f)] private float _firstReelDuration = 0.55f;
+        [SerializeField, Min(0.1f)] private float _firstReelDuration = 0.7f;
         [Tooltip("How much longer each reel spins than the one before it.")]
-        [SerializeField, Min(0f)] private float _delayBetweenReels = 0.3f;
+        [SerializeField, Min(0f)] private float _delayBetweenReels = 0.38f;
         [Tooltip("Extra time on the last reel when the others already match.")]
         [SerializeField, Min(0f)] private float _suspenseDuration = 1.7f;
         [SerializeField, Min(0f)] private float _winCountDuration = 0.7f;
@@ -34,6 +37,11 @@ namespace SlotGame
         [SerializeField, Min(0.1f)] private float _coinFlipDuration = 0.9f;
         [Tooltip("Each double in a row makes the next coin flip this much longer.")]
         [SerializeField, Min(0f)] private float _coinFlipSuspense = 0.35f;
+
+        [Header("Follow the Ace")]
+        [SerializeField, Min(0.1f)] private float _aceLookSeconds = 1.3f;
+        [Tooltip("How long one swap takes in each round.")]
+        [SerializeField] private float[] _aceSwapSeconds = { 0.46f, 0.34f, 0.26f };
 
         [Header("Share of the spin spent slowing down")]
         [SerializeField, Range(0.1f, 0.85f)] private float _normalSlowDown = 0.35f;
@@ -44,6 +52,8 @@ namespace SlotGame
         private int _highestPayout;
         private bool _isPlaying;
         private int _reelsSpinning;
+
+        private bool IsAsking => _popup.IsOpen || _settings.IsOpen;
 
         private void Start()
         {
@@ -62,31 +72,52 @@ namespace SlotGame
 
             _paytable.Initialise(_config.Symbols);
 
-            _lever.Pulled += TryPlay;
+            ShowArt();
+
+            foreach (LeverView lever in _levers)
+            {
+                lever.Pulled += TryPlay;
+            }
+
             _hud.LowerBetClicked += LowerBet;
             _hud.RaiseBetClicked += RaiseBet;
+            _hud.SpinClicked += TryPlay;
             _hud.AllInClicked += AskToGoAllIn;
             _hud.NewGameClicked += AskForNewGame;
+            _hud.SettingsClicked += OpenSettings;
+            _settings.ArtChosen += ChooseArt;
+            _settings.Closed += _sounds.PlayButtonClick;
             _hud.SoundClicked += ToggleSound;
+            _hud.VolumeChanged += ChangeVolume;
 
+            _hud.ShowSound(_sounds.IsOn, _sounds.Volume);
             ShowNewGame();
         }
 
         private void OnDestroy()
         {
-            _lever.Pulled -= TryPlay;
+            foreach (LeverView lever in _levers)
+            {
+                lever.Pulled -= TryPlay;
+            }
+
             _hud.LowerBetClicked -= LowerBet;
             _hud.RaiseBetClicked -= RaiseBet;
+            _hud.SpinClicked -= TryPlay;
             _hud.AllInClicked -= AskToGoAllIn;
             _hud.NewGameClicked -= AskForNewGame;
+            _hud.SettingsClicked -= OpenSettings;
+            _settings.ArtChosen -= ChooseArt;
+            _settings.Closed -= _sounds.PlayButtonClick;
             _hud.SoundClicked -= ToggleSound;
+            _hud.VolumeChanged -= ChangeVolume;
             _random?.Dispose();
         }
 
         private void Update()
         {
             // Holding Space keeps spinning, one round after another.
-            if (Input.GetKey(KeyCode.Space) && !_isPlaying && !_popup.IsOpen && _machine.CanSpin)
+            if (Input.GetKey(KeyCode.Space) && !_isPlaying && !IsAsking && _machine.CanSpin)
             {
                 TryPlay();
             }
@@ -94,18 +125,12 @@ namespace SlotGame
 
         private void TryPlay()
         {
-            if (_isPlaying || _popup.IsOpen)
+            if (_isPlaying || IsAsking)
             {
                 return;
             }
 
-            if (!_machine.CanSpin)
-            {
-                AskToRefill();
-                return;
-            }
-
-            StartCoroutine(PlayRound(isAllIn: false));
+            StartCoroutine(_machine.CanSpin ? PlayRound(isAllIn: false) : PlayForNewChips());
         }
 
         /// <summary>One paid spin, any free spins it wins, and the chance to double the win.</summary>
@@ -134,11 +159,75 @@ namespace SlotGame
                 yield return OfferToDouble(balanceAtStart);
             }
 
-            SetPlaying(false);
             if (_machine.IsOutOfCredits)
             {
-                AskToRefill();
+                yield return new WaitForSeconds(1f);
+                yield return PlayForNewChips();
             }
+
+            SetPlaying(false);
+        }
+
+        /// <summary>Out of chips: the player wins a new stack by following the ace for three rounds.</summary>
+        private IEnumerator PlayForNewChips()
+        {
+            SetPlaying(true);
+            SetReelsWinning(false);
+            _ace.Open();
+            var shuffle = new AceShuffle(_random);
+            bool isRight = true;
+            while (!shuffle.IsWon)
+            {
+                yield return PlayAceRound(shuffle, isRight);
+                isRight = shuffle.Guess(_ace.PickedPlace);
+                yield return _ace.Reveal();
+                _ace.ShowRoundsWon(shuffle.RoundsWon);
+                if (isRight)
+                {
+                    _sounds.PlayWin();
+                    _ace.ShowMessage("YOU FOUND IT!", $"{shuffle.RoundsWon} of {AceShuffle.RoundCount}");
+                }
+                else
+                {
+                    _sounds.PlayNearMiss();
+                    _ace.ShowMessage("NOT THAT ONE", "Same round, one more try");
+                }
+
+                yield return new WaitForSeconds(1.5f);
+            }
+
+            _ace.Close();
+            _machine.Reset();
+            ShowNewGame();
+            _effects.Comeback();
+            _hud.ShowMessage($"{_machine.Balance:N0} NEW CHIPS");
+        }
+
+        private IEnumerator PlayAceRound(AceShuffle shuffle, bool isNewRound)
+        {
+            int round = shuffle.RoundsWon;
+            shuffle.Deal();
+            int acePlace = shuffle.AcePlace;
+            IReadOnlyList<CardSwap> swaps = shuffle.Shuffle();
+
+            _ace.ShowRoundsWon(round);
+            _ace.ShowMessage(
+                "FOLLOW THE ACE",
+                round == 0 && isNewRound
+                    ? $"Out of chips! Find the ace {AceShuffle.RoundCount} times to win {_machine.Rules.StartingBalance:N0} back"
+                    : "Watch the ace...");
+            yield return _ace.Deal(acePlace, round == 0 && isNewRound ? _aceLookSeconds * 2f : _aceLookSeconds);
+            _sounds.PlayCardFlip();
+            _ace.ShowMessage("FOLLOW THE ACE", "Keep your eyes on it...");
+            foreach (CardSwap swap in swaps)
+            {
+                _sounds.PlayCardSlide();
+                yield return _ace.Swap(swap, _aceSwapSeconds[Mathf.Min(round, _aceSwapSeconds.Length - 1)]);
+            }
+
+            _ace.ShowMessage("WHERE IS THE ACE?", "Click a card, or press 1, 2 or 3");
+            yield return _ace.WaitForPick();
+            _sounds.PlayCardFlip();
         }
 
         private IEnumerator PlaySpin(bool isAllIn)
@@ -155,7 +244,11 @@ namespace SlotGame
                 ? $"FREE SPIN  X{_config.FreeSpinMultiplier}"
                 : "GOOD LUCK!");
 
-            _lever.PlayPull();
+            foreach (LeverView lever in _levers)
+            {
+                lever.PlayPull();
+            }
+
             _sounds.PlayLeverPull();
             yield return SpinReels(result.Stops);
 
@@ -327,7 +420,11 @@ namespace SlotGame
         private void SetPlaying(bool isPlaying)
         {
             _isPlaying = isPlaying;
-            _lever.SetInteractable(!isPlaying);
+            foreach (LeverView lever in _levers)
+            {
+                lever.SetInteractable(!isPlaying);
+            }
+
             _hud.ShowControls(_machine, isPlaying);
         }
 
@@ -366,24 +463,46 @@ namespace SlotGame
             });
         }
 
+        private void OpenSettings()
+        {
+            _sounds.PlayButtonClick();
+            _settings.Open(_art.Style);
+        }
+
+        private void ChooseArt(ArtStyle style)
+        {
+            _sounds.PlayButtonClick();
+            _art.Choose(style);
+            ShowArt();
+        }
+
+        private void ShowArt()
+        {
+            _art.Show();
+            _paytable.ShowArt(_art.Style);
+            foreach (ReelView reel in _reels)
+            {
+                reel.ShowArt(_art.Style);
+            }
+        }
+
         private void ToggleSound()
         {
             _sounds.Toggle();
-            _hud.ShowSound(_sounds.IsOn);
+            _hud.ShowSound(_sounds.IsOn, _sounds.Volume);
             _sounds.PlayButtonClick();
+        }
+
+        private void ChangeVolume(float volume)
+        {
+            _sounds.SetVolume(volume);
+            _hud.ShowSound(_sounds.IsOn, _sounds.Volume);
         }
 
         private void AskForNewGame()
         {
             _sounds.PlayButtonClick();
             _popup.Ask($"Start again with {_machine.Rules.StartingBalance:N0} chips?", StartNewGameIfYes);
-        }
-
-        private void AskToRefill()
-        {
-            _popup.Ask(
-                $"You are out of chips.\nPlay again with {_machine.Rules.StartingBalance:N0}?",
-                StartNewGameIfYes);
         }
 
         private void StartNewGameIfYes(bool isYes)
@@ -404,7 +523,7 @@ namespace SlotGame
             _hud.ShowWin(0);
             _hud.ShowStreak(0);
             _hud.ClearNet();
-            _hud.ShowMessage("PULL THE LEVER");
+            _hud.ShowMessage("PULL THE LEVER OR PRESS SPACE");
         }
     }
 }

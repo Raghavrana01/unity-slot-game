@@ -10,11 +10,23 @@ namespace SlotGame
         [SerializeField] private PaytableRow _rowPrefab;
         [SerializeField] private Transform _rowParent;
 
+        private readonly List<PaytableRow> _rows = new List<PaytableRow>();
+
         public void Initialise(IEnumerable<SymbolDefinition> symbols)
         {
             foreach (SymbolDefinition symbol in symbols.OrderByDescending(symbol => symbol.PayoutMultiplier))
             {
-                Instantiate(_rowPrefab, _rowParent).Show(symbol);
+                PaytableRow row = Instantiate(_rowPrefab, _rowParent);
+                row.Show(symbol);
+                _rows.Add(row);
+            }
+        }
+
+        public void ShowArt(ArtStyle style)
+        {
+            foreach (PaytableRow row in _rows)
+            {
+                row.ShowArt(style);
             }
         }
     }

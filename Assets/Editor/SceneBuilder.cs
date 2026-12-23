@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEditor;
@@ -15,56 +16,134 @@ namespace SlotGame.EditorTools
         private const string ScenePath = "Assets/Scenes/SlotMachine.unity";
 
         private static readonly Vector2 ScreenSize = new Vector2(1920f, 1080f);
-        private static readonly Vector2 MachineArtSize = new Vector2(816f, 624f);
 
-        // Centres of the three windows in the machine artwork, measured from its middle.
+        // Centres of the three windows in the machine picture, measured from its middle.
         private static readonly Vector2[] ReelPositions =
         {
-            new Vector2(-125f, -39f), new Vector2(5f, -39f), new Vector2(135f, -39f)
+            new Vector2(-340f, 64f), new Vector2(0f, 64f), new Vector2(340f, 64f)
         };
+
+        // The same three windows in the supplied machine picture.
+        private static readonly Vector2[] OriginalReelPositions =
+        {
+            new Vector2(-218f, -66f), new Vector2(7f, -66f), new Vector2(232f, -66f)
+        };
+
+        private static readonly Vector2 OriginalMachineSize = new Vector2(816f, 624f) * (1080f / 624f);
+
+        // Parts that belong to one art style, and shared parts that move between the two.
+        private static readonly List<GameObject> CasinoOnly = new List<GameObject>();
+        private static readonly List<GameObject> OriginalOnly = new List<GameObject>();
+        private static readonly List<StyledPlace> Places = new List<StyledPlace>();
+
+        private static readonly Color LabelColor = new Color(0.85f, 0.66f, 0.87f);
+        private static readonly Color SoftWhite = new Color(1f, 0.87f, 0.95f);
+        private static readonly Color ChipGold = new Color(1f, 0.87f, 0.55f);
+        private static readonly Color GainGreen = new Color(0.5f, 1f, 0.7f);
 
         public static void Build()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            CasinoOnly.Clear();
+            OriginalOnly.Clear();
+            Places.Clear();
 
             CreateCamera();
             new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             RectTransform canvas = CreateCanvas();
-            Image background = CreateImage("Background", canvas, Vector2.zero, Vector2.zero, LoadSprite("Machine/Background"));
-            StretchToParent(background.rectTransform);
+            CreateRoom(canvas);
 
             // Everything in the stage moves when the screen shakes. Questions, coins and big words do not.
             RectTransform stage = CreateRect("Stage", canvas, Vector2.zero, Vector2.zero);
             StretchToParent(stage);
-            CreateCity(stage);
+            FadingLight rays = CreateFadingLight(
+                "Rays", stage, new Vector2(0f, 64f), Vector2.one * 2300f, "Casino/Rays", turnSpeed: 14f, brightness: 0.75f, beat: 0.2f);
 
-            RectTransform machine = CreateRect("Machine", stage, Vector2.zero, MachineArtSize);
-            machine.localScale = Vector3.one * (ScreenSize.y / MachineArtSize.y);
+            RectTransform machine = CreateRect("Machine", stage, Vector2.zero, ScreenSize);
             ReelView[] reels = CreateReels(machine);
-            MarqueeLights lights = CreateMarquee(machine);
+            CasinoOnly.Add(
+                CreateImage("Cabinet", machine, Vector2.zero, ScreenSize, LoadSprite("Casino/Machine")).gameObject);
+            OriginalOnly.Add(CreateImage(
+                "OriginalCabinet", machine, Vector2.zero, OriginalMachineSize, LoadSprite("Machine/Frame")).gameObject);
+            FadingLight reelGlow = CreateFadingLight(
+                "ReelGlow", machine, Vector2.zero, ScreenSize, "Casino/ReelGlow", turnSpeed: 0f, brightness: 1f, beat: 0.5f);
+            AddPlace(reelGlow, Vector2.zero, new Vector2(7f, -125f), new Vector2(0.66f, 0.93f));
+            MarqueeLights lights = CreateLights(machine);
+            CasinoOnly.Add(lights.gameObject);
             LeverView lever = CreateLever(machine);
-            TMP_Text message = CreateMessageBox(machine);
+            CasinoOnly.Add(lever.gameObject);
+            LeverView originalLever = CreateOriginalLever(machine);
 
-            HudView hud = CreateHud(stage, message);
-            PaytableView paytable = CreatePaytable(stage);
+            HudView hud = CreateHud(machine);
+            PaytableView paytable = CreatePaytable(machine);
+            FadingLight edge = CreateFadingLight(
+                "EdgeLight", canvas, Vector2.zero, Vector2.zero, "Casino/Vignette", turnSpeed: 0f, brightness: 0.55f, beat: 0.35f);
+            StretchToParent((RectTransform)edge.transform);
+
             var popup = CreateHidden<ConfirmPopup>(ProjectAssetBuilder.PopupPrefabPath, canvas);
             var doubleOrNothing = CreateHidden<DoubleOrNothingView>(ProjectAssetBuilder.DoublePrefabPath, canvas);
+            var ace = CreateHidden<AceChallengeView>(ProjectAssetBuilder.AcePrefabPath, canvas);
+            var settings = CreateHidden<SettingsView>(ProjectAssetBuilder.SettingsPrefabPath, canvas);
             SoundPlayer sounds = CreateSounds();
             CasinoEffects effects = CreateEffects(canvas, stage, lights, sounds);
+            SetField(effects, "_rays", rays);
+            SetField(effects, "_edge", edge);
+            SetField(effects, "_reelGlow", reelGlow);
 
             var controller = new GameObject("GameController").AddComponent<GameController>();
             SetField(controller, "_config", Load<SlotMachineConfig>(ProjectAssetBuilder.ConfigPath));
             SetField(controller, "_reels", reels);
-            SetField(controller, "_lever", lever);
+            SetField(controller, "_levers", new[] { lever, originalLever });
             SetField(controller, "_hud", hud);
             SetField(controller, "_paytable", paytable);
             SetField(controller, "_popup", popup);
+            SetField(controller, "_settings", settings);
+            SetField(controller, "_art", CreateArtSwitcher());
             SetField(controller, "_double", doubleOrNothing);
+            SetField(controller, "_ace", ace);
             SetField(controller, "_effects", effects);
             SetField(controller, "_sounds", sounds);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        }
+
+        private static ArtSwitcher CreateArtSwitcher()
+        {
+            var switcher = new GameObject("ArtSwitcher").AddComponent<ArtSwitcher>();
+            SetField(switcher, "_casinoOnly", CasinoOnly.ToArray());
+            SetField(switcher, "_originalOnly", OriginalOnly.ToArray());
+            SetField(switcher, "_places", Places.ToArray());
+            OriginalOnly.ForEach(part => part.SetActive(false));
+            return switcher;
+        }
+
+        private static void AddPlace(Component part, Vector2 casino, Vector2 original, Vector2 originalScale)
+        {
+            var place = part.gameObject.AddComponent<StyledPlace>();
+            SetField(place, "_casinoPosition", casino);
+            SetField(place, "_originalPosition", original);
+            SetField(place, "_originalScale", originalScale);
+            Places.Add(place);
+        }
+
+        /// <summary>
+        /// A group of controls that moves with the art style. The 3D machine has a display behind it;
+        /// for the original art it gets a supplied panel of the given size.
+        /// </summary>
+        private static RectTransform CreateGroup(
+            string name, Transform parent, Vector2 casino, Vector2 original, float originalScale = 1f,
+            string panel = null, Vector2 panelSize = default)
+        {
+            RectTransform group = CreateRect(name, parent, casino, Vector2.zero);
+            AddPlace(group, casino, original, Vector2.one * originalScale);
+            if (panel != null)
+            {
+                OriginalOnly.Add(
+                    CreateImage("OriginalPanel", group, Vector2.zero, panelSize, LoadSprite($"Panels/{panel}")).gameObject);
+            }
+
+            return group;
         }
 
         private static void CreateCamera()
@@ -89,81 +168,119 @@ namespace SlotGame.EditorTools
             return canvas.GetComponent<RectTransform>();
         }
 
-        // Spotlights behind a row of buildings.
-        private static void CreateCity(Transform stage)
+        // The casino behind the machine, a little larger than the screen so that moving it never shows an edge.
+        private static void CreateRoom(Transform canvas)
         {
-            CreateBeam(stage, -700f, -18f, Pink);
-            CreateBeam(stage, 700f, 18f, Cyan);
-            CreateBeam(stage, -520f, 12f, Violet);
-            CreateBeam(stage, 540f, -12f, Gold);
+            RectTransform room = CreateRect("Room", canvas, Vector2.zero, Vector2.zero);
+            StretchToParent(room);
+            room.localScale = Vector3.one * 1.06f;
+            room.gameObject.AddComponent<BackgroundDrift>();
 
-            Image skyline = CreateImage("Skyline", stage, Vector2.zero, Vector2.zero, LoadSprite("Casino/Skyline"));
-            RectTransform rect = skyline.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.right;
-            rect.pivot = new Vector2(0.5f, 0f);
-            // Reaches past the edges, so shaking never shows a gap.
-            rect.sizeDelta = new Vector2(120f, 640f);
-            rect.anchoredPosition = new Vector2(0f, -60f);
+            Image picture = CreateImage("Picture", room, Vector2.zero, ScreenSize, LoadSprite("Casino/Background"));
+            var fitter = picture.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = ScreenSize.x / ScreenSize.y;
+
+            CasinoOnly.Add(picture.gameObject);
+
+            Image original = CreateImage("OriginalPicture", room, Vector2.zero, Vector2.zero, LoadSprite("Machine/Background"));
+            StretchToParent(original.rectTransform);
+            OriginalOnly.Add(original.gameObject);
+
+            RectTransform lights = CreateRect("FloatingLights", room, Vector2.zero, Vector2.zero);
+            StretchToParent(lights);
+            CasinoOnly.Add(lights.gameObject);
+            var floating = lights.gameObject.AddComponent<FloatingLights>();
+            SetField(floating, "_prefab",
+                Load<GameObject>(ProjectAssetBuilder.FloatingLightPrefabPath).GetComponent<Image>());
+            SetField(floating, "_colors", new[] { Gold, Pink, Gold, Violet, Cyan });
         }
 
-        private static void CreateBeam(Transform stage, float x, float angle, Color color)
+        private static FadingLight CreateFadingLight(
+            string name, Transform parent, Vector2 position, Vector2 size, string spriteName,
+            float turnSpeed, float brightness, float beat)
         {
-            Image beam = CreateImage(
-                "Spotlight", stage, new Vector2(x, -560f), new Vector2(300f, 1200f), LoadSprite("Casino/Beam"));
-            beam.rectTransform.pivot = new Vector2(0.5f, 0f);
-            beam.color = new Color(color.r, color.g, color.b, 0.4f);
-            SetField(beam.gameObject.AddComponent<SwayingLight>(), "_centreAngle", angle);
+            Image image = CreateLight(name, parent, position, size, spriteName, Color.clear);
+            var light = image.gameObject.AddComponent<FadingLight>();
+            SetField(light, "_image", image);
+            SetField(light, "_turnSpeed", turnSpeed);
+            SetField(light, "_brightness", brightness);
+            SetField(light, "_beat", beat);
+            image.gameObject.SetActive(false);
+            return light;
         }
 
         private static ReelView[] CreateReels(Transform machine)
         {
-            CreateImage("ReelBackground", machine, Vector2.zero, MachineArtSize, LoadSprite("Machine/ReelBackground"));
+            OriginalOnly.Add(CreateImage(
+                "OriginalReels", machine, Vector2.zero, OriginalMachineSize, LoadSprite("Machine/ReelBackground")).gameObject);
 
             var prefab = Load<GameObject>(ProjectAssetBuilder.ReelPrefabPath);
-            ReelView[] reels = ReelPositions.Select((position, i) =>
+            return ReelPositions.Select((position, i) =>
             {
                 var reel = (GameObject)PrefabUtility.InstantiatePrefab(prefab, machine);
                 reel.name = $"Reel{i + 1}";
                 reel.GetComponent<RectTransform>().anchoredPosition = position;
-                return reel.GetComponent<ReelView>();
+                var view = reel.GetComponent<ReelView>();
+                AddPlace(view, position, OriginalReelPositions[i], Vector2.one);
+                return view;
             }).ToArray();
-
-            // Drawn after the reels, so its frame covers their edges.
-            CreateImage("Frame", machine, Vector2.zero, MachineArtSize, LoadSprite("Machine/Frame"));
-            return reels;
         }
 
-        // The bulbs follow the yellow arch over the word JACKPOT in the artwork.
-        private static MarqueeLights CreateMarquee(Transform machine)
+        private static MarqueeLights CreateLights(Transform machine)
         {
-            const int BulbCount = 21;
-            var centre = new Vector2(4f, 142f);
-            var radius = new Vector2(262f, 157f);
+            // The bulbs in the machine picture stand on this arch.
+            const int BulbCount = 25;
+            var centre = new Vector2(0f, 306f);
+            var radius = new Vector2(498f, 197f);
 
-            RectTransform root = CreateRect("Marquee", machine, Vector2.zero, MachineArtSize);
+            RectTransform root = CreateRect("Lights", machine, Vector2.zero, ScreenSize);
+            Image neon = CreateLight("Neon", root, Vector2.zero, ScreenSize, "Casino/NeonGlow", Color.white);
             Image[] bulbs = Enumerable.Range(0, BulbCount).Select(i =>
             {
                 float angle = Mathf.PI * i / (BulbCount - 1);
                 var position = centre + new Vector2(radius.x * Mathf.Cos(angle), radius.y * Mathf.Sin(angle));
-                return CreateImage($"Bulb{i + 1}", root, position, Vector2.one * 28f, LoadSprite("Casino/Bulb"));
+                return CreateLight(
+                    $"Bulb{i + 1}", root, position, Vector2.one * 118f, "Casino/Glow", new Color(1f, 0.72f, 0.35f));
             }).ToArray();
 
             var lights = root.gameObject.AddComponent<MarqueeLights>();
             SetField(lights, "_bulbs", bulbs);
-            SetField(lights, "_colors", new[] { Pink, Cyan, Gold });
+            SetField(lights, "_neon", neon);
             return lights;
         }
 
         private static LeverView CreateLever(Transform machine)
         {
-            Image image = CreateImage("Lever", machine, Vector2.zero, MachineArtSize, LoadSprite("Machine/LeverUp"));
+            Image image = CreateImage(
+                "Lever", machine, new Vector2(660f, -65f), new Vector2(220f, 670f), LoadSprite("Casino/Lever0"));
+            image.raycastTarget = true;
             var animator = image.gameObject.AddComponent<Animator>();
             animator.runtimeAnimatorController =
                 Load<RuntimeAnimatorController>(ProjectAssetBuilder.LeverControllerPath);
 
-            // The lever picture is as large as the machine, so an invisible area marks where to click.
-            Image clickArea = CreateImage("ClickArea", image.transform, new Vector2(311f, -119f), new Vector2(100f, 280f), null);
+            var button = image.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            DisableKeyboardSelection(button);
+
+            var lever = image.gameObject.AddComponent<LeverView>();
+            SetField(lever, "_button", button);
+            SetField(lever, "_animator", animator);
+            return lever;
+        }
+
+        // The supplied lever picture is as large as the machine, so an invisible area marks where to click.
+        private static LeverView CreateOriginalLever(Transform machine)
+        {
+            Image image = CreateImage(
+                "OriginalLever", machine, Vector2.zero, OriginalMachineSize, LoadSprite("Machine/LeverUp"));
+            OriginalOnly.Add(image.gameObject);
+            var animator = image.gameObject.AddComponent<Animator>();
+            animator.runtimeAnimatorController =
+                Load<RuntimeAnimatorController>(ProjectAssetBuilder.OriginalLeverControllerPath);
+
+            Image clickArea = CreateImage(
+                "ClickArea", image.transform, new Vector2(538f, -206f), new Vector2(173f, 485f), null);
             clickArea.color = Color.clear;
             clickArea.raycastTarget = true;
             var button = clickArea.gameObject.AddComponent<Button>();
@@ -176,89 +293,136 @@ namespace SlotGame.EditorTools
             return lever;
         }
 
-        private static TMP_Text CreateMessageBox(Transform machine)
+        private static HudView CreateHud(Transform machine)
         {
-            var size = new Vector2(330f, 62f);
-            Image box = CreateImage("MessageBox", machine, new Vector2(5f, -210f), size, LoadSprite("Panels/DisplayBox"));
-            return CreateText("Message", box.transform, Vector2.zero, size, 26f, Color.white);
-        }
+            const float SideX = -772f;
+            const float NumbersY = -324f;
+            const float SideBoxY = -395f;
+            var buttonSize = new Vector2(480f, 128f);
+            var arrowSize = Vector2.one * 72f;
 
-        private static HudView CreateHud(Transform stage, TMP_Text message)
-        {
-            const float LeftX = -735f;
-            const float RightX = 782f;
-            const float ArrowOffset = 142f;
-            var arrowSize = Vector2.one * 84f;
+            // With the original art the numbers stand in a column on the right.
+            const float OriginalX = 785f;
+            const float OriginalButtonScale = 0.74f;
+            const string Box = "DisplayBox";
+            var boxSize = new Vector2(330f, 134f);
 
-            RectTransform root = CreateRect("Hud", stage, Vector2.zero, ScreenSize);
-            Image sign = CreateImage(
-                "Sign", root, new Vector2(LeftX, 470f), new Vector2(400f, 110f), LoadSprite("Casino/NeonFrame"));
-            sign.color = Pink;
-            CreateText("Words", sign.transform, Vector2.zero, new Vector2(360f, 80f), 42f,
-                new Color(1f, 0.7f, 0.87f), "NIGHT CASINO");
+            RectTransform root = CreateRect("Hud", machine, Vector2.zero, ScreenSize);
+            RectTransform messageGroup = CreateGroup(
+                "MessageGroup", root, new Vector2(0f, -224f), new Vector2(7f, -346f), 1f, Box, new Vector2(660f, 96f));
+            RectTransform chipsGroup = CreateGroup(
+                "ChipsGroup", root, new Vector2(-345f, NumbersY), new Vector2(OriginalX, 345f), 1f, Box, boxSize);
+            RectTransform betGroup = CreateGroup(
+                "BetGroup", root, new Vector2(0f, NumbersY), new Vector2(OriginalX, 195f), 1f, Box, boxSize);
+            RectTransform winGroup = CreateGroup(
+                "WinGroup", root, new Vector2(345f, NumbersY), new Vector2(OriginalX, 45f), 1f, Box, boxSize);
+            RectTransform netGroup = CreateGroup(
+                "NetGroup", root, new Vector2(SideX, SideBoxY), new Vector2(OriginalX, -105f), 1f, Box, boxSize);
+            RectTransform streakGroup = CreateGroup(
+                "StreakGroup", root, new Vector2(805f, SideBoxY), new Vector2(OriginalX, -430f));
+            RectTransform allInGroup = CreateGroup(
+                "AllInGroup", root, new Vector2(-260f, -442f), new Vector2(-172f, -487f), OriginalButtonScale);
+            RectTransform spinGroup = CreateGroup(
+                "SpinGroup", root, new Vector2(260f, -442f), new Vector2(186f, -487f), OriginalButtonScale);
 
-            TMP_Text balance = CreateNumberBox(root, "CHIPS", new Vector2(LeftX, 285f));
-            TMP_Text bet = CreateNumberBox(root, "BET", new Vector2(LeftX, 95f));
-            TMP_Text win = CreateNumberBox(root, "WIN", new Vector2(LeftX, -235f));
+            TMP_Text message = CreateText(
+                "Message", messageGroup, Vector2.zero, new Vector2(720f, 50f), 33f, SoftWhite).AddGlow("Pink");
+            TMP_Text balance = CreateNumber(chipsGroup, "CHIPS", 270f, ChipGold, "Gold");
+            TMP_Text bet = CreateNumber(betGroup, "BET", 170f, Color.white, "Pink");
+            TMP_Text win = CreateNumber(winGroup, "WIN", 270f, GainGreen, "Green");
+            TMP_Text net = CreateNumber(netGroup, "NET", 270f, Color.white, "Cyan");
 
-            // Keeps the small text readable in front of the lit windows.
-            Image shade = CreateImage("Shade", root, new Vector2(LeftX, -372f), new Vector2(390f, 140f), null);
-            shade.color = new Color(0.04f, 0.02f, 0.12f, 0.8f);
-            TMP_Text net = CreateText("Net", shade.transform, new Vector2(0f, 40f), new Vector2(380f, 50f), 36f, Color.white);
-            CreateText("Help", shade.transform, new Vector2(0f, -26f), new Vector2(386f, 80f), 22f, Color.white,
-                "Click the lever or press Space.\nHold Space to keep spinning.");
-            TMP_Text streak = CreateText(
-                "Streak", root, new Vector2(RightX, -190f), new Vector2(350f, 60f), 30f, Cyan);
+            var streakSize = new Vector2(240f, 110f);
+            TMP_Text streak = CreateText("Streak", streakGroup, Vector2.zero, streakSize, 40f, new Color(0.6f, 0.92f, 1f))
+                .AddGlow("Cyan");
+            TMP_Text tip = CreateText(
+                "Tip", streakGroup, Vector2.zero, streakSize, 25f, SoftWhite, "Hold Space to\nkeep spinning");
 
-            Transform betBox = bet.transform.parent;
             var hud = root.gameObject.AddComponent<HudView>();
             SetField(hud, "_balanceText", balance);
             SetField(hud, "_betText", bet);
             SetField(hud, "_winText", win);
             SetField(hud, "_netText", net);
             SetField(hud, "_streakText", streak);
+            SetField(hud, "_tip", tip.gameObject);
             SetField(hud, "_messageText", message);
-            SetField(hud, "_gainColor", new Color(0.43f, 1f, 0.59f));
+            SetField(hud, "_gainColor", GainGreen);
             SetField(hud, "_lowerBetButton",
-                CreateButton("LowerBet", betBox, new Vector2(-ArrowOffset, 0f), arrowSize, "Previous", true));
+                CreateButton("LowerBet", betGroup, new Vector2(-125f, 0f), arrowSize, "Previous", true));
             SetField(hud, "_raiseBetButton",
-                CreateButton("RaiseBet", betBox, new Vector2(ArrowOffset, 0f), arrowSize, "Next", true));
+                CreateButton("RaiseBet", betGroup, new Vector2(125f, 0f), arrowSize, "Next", true));
             SetField(hud, "_newGameButton",
-                CreateButton("NewGame", root, new Vector2(890f, 470f), Vector2.one * 90f, "Close", true));
-            SetField(hud, "_allInButton", CreateNeonButton(
-                "AllIn", root, new Vector2(LeftX, -55f), new Vector2(410f, 120f), Pink, "ALL IN", 54f, out _));
-            SetField(hud, "_soundButton", CreateNeonButton(
-                "Sound", root, new Vector2(LeftX, -492f), new Vector2(250f, 76f), Cyan, "SOUND: ON", 26f,
-                out TMP_Text soundText));
-            SetField(hud, "_soundText", soundText);
+                CreateButton("NewGame", root, new Vector2(902f, 482f), Vector2.one * 76f, "Close", true));
+            SetField(hud, "_allInButton",
+                CreatePictureButton("AllIn", allInGroup, Vector2.zero, buttonSize, "Casino/ButtonAllIn"));
+            SetField(hud, "_spinButton",
+                CreatePictureButton("Spin", spinGroup, Vector2.zero, buttonSize, "Casino/ButtonSpin"));
+            Transform settingsPlate = CreateImage(
+                "SettingsPlate", root, new Vector2(546f, 482f), new Vector2(68f, 64f), LoadSprite("Casino/Plate")).transform;
+            SetField(hud, "_settingsButton",
+                CreatePictureButton("Settings", settingsPlate, Vector2.zero, Vector2.one * 52f, "Casino/Gear"));
+            CreateVolumeControl(root, hud);
             return hud;
         }
 
-        private static TMP_Text CreateNumberBox(Transform parent, string label, Vector2 position)
+        private static void CreateVolumeControl(Transform parent, HudView hud)
         {
-            var size = new Vector2(390f, 120f);
-            Image box = CreateImage(label, parent, position, size, LoadSprite("Panels/DisplayBox"));
-            CreateText("Label", box.transform, new Vector2(0f, 82f), new Vector2(390f, 46f), 34f, Gold, label);
+            var trackSize = new Vector2(150f, 12f);
+            Transform plate = CreateImage(
+                "Volume", parent, new Vector2(722f, 482f), new Vector2(256f, 64f), LoadSprite("Casino/Plate")).transform;
+            SetField(hud, "_soundButton",
+                CreatePictureButton("Sound", plate, new Vector2(-92f, 0f), Vector2.one * 48f, "Casino/SoundOn"));
+            SetField(hud, "_soundOnSprite", LoadSprite("Casino/SoundOn"));
+            SetField(hud, "_soundOffSprite", LoadSprite("Casino/SoundOff"));
 
-            // Shrinks long numbers, and leaves room for the arrows beside the bet.
-            var textSize = new Vector2(label == "BET" ? 200f : 340f, 100f);
-            TMP_Text value = CreateText("Value", box.transform, Vector2.zero, textSize, 60f, Color.white);
+            // The clear picture makes the whole height easy to click, not only the thin track.
+            Image area = CreateImage("Slider", plate, new Vector2(28f, 0f), new Vector2(trackSize.x, 48f), null);
+            area.color = Color.clear;
+            area.raycastTarget = true;
+            Image track = CreateImage("Track", area.transform, Vector2.zero, trackSize, LoadSprite("Casino/Bar"));
+            track.color = new Color(0.35f, 0.2f, 0.42f);
+            Image fill = CreateImage("Fill", track.transform, Vector2.zero, Vector2.zero, LoadSprite("Casino/Bar"));
+            fill.color = Gold;
+            Image knob = CreateImage("Knob", area.transform, Vector2.zero, new Vector2(32f, -16f), LoadSprite("Casino/Knob"));
+
+            var slider = area.gameObject.AddComponent<Slider>();
+            slider.transition = Selectable.Transition.None;
+            slider.fillRect = fill.rectTransform;
+            slider.handleRect = knob.rectTransform;
+            slider.targetGraphic = knob;
+            slider.value = 0.7f;
+            DisableKeyboardSelection(slider);
+            SetField(hud, "_volumeSlider", slider);
+        }
+
+        /// <summary>A small label with a large number under it.</summary>
+        private static TMP_Text CreateNumber(Transform parent, string label, float width, Color color, string glow)
+        {
+            const float NumberSize = 58f;
+            CreateText($"{label}Label", parent, new Vector2(0f, 31f), new Vector2(width, 28f), 21f, LabelColor, label);
+
+            // Shrinks long numbers to fit.
+            TMP_Text value = CreateText(
+                label, parent, new Vector2(0f, -10f), new Vector2(width, 64f), NumberSize, color).AddGlow(glow);
             value.enableAutoSizing = true;
             value.fontSizeMin = 20f;
-            value.fontSizeMax = 60f;
+            value.fontSizeMax = NumberSize;
             return value;
         }
 
-        private static PaytableView CreatePaytable(Transform canvas)
+        private static PaytableView CreatePaytable(Transform machine)
         {
-            RectTransform root = CreateRect("Paytable", canvas, new Vector2(782f, 60f), new Vector2(330f, 420f));
-            CreateText("Title", root, new Vector2(0f, 180f), new Vector2(330f, 50f), 36f, Gold, "WIN = BET x");
+            RectTransform root = CreateGroup(
+                "Paytable", machine, new Vector2(-772f, 35f), new Vector2(-760f, 20f), 1f, "Popup", new Vector2(345f, 670f));
+            CreateText("Title", root, new Vector2(0f, 274f), new Vector2(290f, 40f), 30f, SoftWhite, "MATCH 3 TO WIN")
+                .AddGlow("Pink");
 
-            RectTransform rows = CreateRect("Rows", root, new Vector2(0f, -30f), new Vector2(330f, 330f));
+            RectTransform rows = CreateRect("Rows", root, new Vector2(0f, -24f), new Vector2(290f, 540f));
             var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlHeight = false;
             layout.childControlWidth = false;
+            layout.childForceExpandHeight = false;
             layout.spacing = 6f;
 
             var paytable = root.gameObject.AddComponent<PaytableView>();
@@ -282,10 +446,15 @@ namespace SlotGame.EditorTools
             StretchToParent(coinRoot);
             var coins = coinRoot.gameObject.AddComponent<CoinShower>();
             SetField(coins, "_coinPrefab", Load<GameObject>(ProjectAssetBuilder.CoinPrefabPath).GetComponent<Image>());
+            SetField(coins, "_turningCoin", ProjectAssetBuilder.LoadCoinFrames());
 
             TMP_Text words = CreateText(
-                "Banner", canvas, new Vector2(0f, 330f), new Vector2(1500f, 260f), 170f, Color.white);
-            words.fontStyle = FontStyles.Bold | FontStyles.Italic;
+                "Banner", canvas, new Vector2(0f, 64f), new Vector2(1560f, 320f), 230f, Color.white);
+            words.font = DisplayFont;
+            words.enableVertexGradient = true;
+            words.enableAutoSizing = true;
+            words.textWrappingMode = TextWrappingModes.NoWrap;
+            words.fontSizeMax = 230f;
             words.fontSharedMaterial = Load<Material>(ProjectAssetBuilder.BannerMaterialPath);
             var banner = words.gameObject.AddComponent<Banner>();
             SetField(banner, "_text", words);
@@ -305,6 +474,8 @@ namespace SlotGame.EditorTools
             var root = new GameObject("Sounds");
             var effects = root.AddComponent<AudioSource>();
             effects.playOnAwake = false;
+            var repeated = root.AddComponent<AudioSource>();
+            repeated.playOnAwake = false;
             var reelLoop = root.AddComponent<AudioSource>();
             reelLoop.playOnAwake = false;
             reelLoop.loop = true;
@@ -312,6 +483,7 @@ namespace SlotGame.EditorTools
 
             var sounds = root.AddComponent<SoundPlayer>();
             SetField(sounds, "_effects", effects);
+            SetField(sounds, "_repeated", repeated);
             SetField(sounds, "_reelLoop", reelLoop);
             SetField(sounds, "_buttonClick", LoadClip("ButtonClick"));
             SetField(sounds, "_leverPull", LoadClip("LeverPull"));
@@ -326,6 +498,8 @@ namespace SlotGame.EditorTools
             SetField(sounds, "_allIn", LoadClip("AllIn"));
             SetField(sounds, "_coinFlip", LoadClip("CoinFlip"));
             SetField(sounds, "_bust", LoadClip("Bust"));
+            SetField(sounds, "_cardSlide", LoadClip("CardSlide"));
+            SetField(sounds, "_cardFlip", LoadClip("CardFlip"));
             return sounds;
         }
 

@@ -13,6 +13,12 @@ namespace SlotGame.EditorTools
         public static readonly Color Cyan = new Color(0.2f, 0.92f, 1f);
         public static readonly Color Violet = new Color(0.59f, 0.31f, 1f);
 
+        /// <summary>Clear letters with digits of equal width, so counting numbers do not jitter.</summary>
+        public static TMP_FontAsset TextFont => Load<TMP_FontAsset>(ProjectAssetBuilder.TextFontPath);
+
+        /// <summary>Heavy rounded letters for big words.</summary>
+        public static TMP_FontAsset DisplayFont => Load<TMP_FontAsset>(ProjectAssetBuilder.DisplayFontPath);
+
         public static Sprite LoadSprite(string pathInSprites)
         {
             return Load<Sprite>($"Assets/UI/Sprites/{pathInSprites}.png");
@@ -58,6 +64,9 @@ namespace SlotGame.EditorTools
                     break;
                 case Color color:
                     property.colorValue = color;
+                    break;
+                case Vector2 vector:
+                    property.vector2Value = vector;
                     break;
                 case System.Array array:
                     property.arraySize = array.Length;
@@ -109,7 +118,7 @@ namespace SlotGame.EditorTools
             label.text = text;
             label.fontSize = fontSize;
             label.color = color;
-            label.fontStyle = FontStyles.Bold;
+            label.font = TextFont;
             label.alignment = TextAlignmentOptions.Center;
             label.raycastTarget = false;
             return label;
@@ -133,30 +142,51 @@ namespace SlotGame.EditorTools
                 disabledSprite = hasDisabledSprite ? LoadSprite($"Buttons/{spriteName}Disabled") : null
             };
             DisableKeyboardSelection(button);
+            AddMotion(button);
             return button;
         }
 
-        /// <summary>Creates a glowing button with words on it.</summary>
-        public static Button CreateNeonButton(
-            string name, Transform parent, Vector2 position, Vector2 size, Color color, string words, float fontSize,
-            out TMP_Text label)
+        /// <summary>Text with a soft coloured light behind it. The material comes from ProjectAssetBuilder.</summary>
+        public static TMP_Text AddGlow(this TMP_Text label, string glowName)
         {
-            Image image = CreateImage(name, parent, position, size, LoadSprite("Casino/NeonButton"));
+            label.fontSharedMaterial = Load<Material>(ProjectAssetBuilder.GlowMaterialPath(glowName));
+            return label;
+        }
+
+        /// <summary>Creates a picture that brightens what is behind it.</summary>
+        public static Image CreateLight(
+            string name, Transform parent, Vector2 position, Vector2 size, string spriteName, Color color)
+        {
+            Image image = CreateImage(name, parent, position, size, LoadSprite(spriteName));
+            image.material = Load<Material>(ProjectAssetBuilder.LightMaterialPath);
             image.color = color;
+            return image;
+        }
+
+        /// <summary>Creates a button from one picture. It darkens when it cannot be used.</summary>
+        public static Button CreatePictureButton(
+            string name, Transform parent, Vector2 position, Vector2 size, string spriteName)
+        {
+            Image image = CreateImage(name, parent, position, size, LoadSprite(spriteName));
             image.raycastTarget = true;
-            label = CreateText("Label", image.transform, Vector2.zero, size, fontSize, Color.white, words);
 
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             ColorBlock colors = button.colors;
-            colors.normalColor = new Color(0.85f, 0.85f, 0.85f);
+            colors.normalColor = new Color(0.94f, 0.94f, 0.94f);
             colors.selectedColor = colors.normalColor;
             colors.highlightedColor = Color.white;
-            colors.pressedColor = new Color(0.6f, 0.6f, 0.6f);
-            colors.disabledColor = new Color(0.4f, 0.4f, 0.4f, 0.7f);
+            colors.pressedColor = new Color(0.75f, 0.75f, 0.75f);
+            colors.disabledColor = new Color(0.62f, 0.58f, 0.68f);
             button.colors = colors;
             DisableKeyboardSelection(button);
+            AddMotion(button);
             return button;
+        }
+
+        private static void AddMotion(Selectable selectable)
+        {
+            SetField(selectable.gameObject.AddComponent<ButtonMotion>(), "_selectable", selectable);
         }
 
         // A clicked button normally stays selected, and Space would then press it again

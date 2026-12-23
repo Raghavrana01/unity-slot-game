@@ -53,7 +53,7 @@ namespace SlotGame
         /// <summary>Flips the coin and lands on a result that is already decided.</summary>
         public IEnumerator Flip(bool isWin, int winsInARow, float duration)
         {
-            _questionText.text = "...";
+            _questionText.text = "HERE IT GOES...";
 
             // An even number of half turns ends on the winning side and an odd number on the other.
             int halfTurns = Mathf.RoundToInt(duration * TurnsPerSecond) * 2 + (isWin ? 0 : 1);

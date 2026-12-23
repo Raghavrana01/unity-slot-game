@@ -1,9 +1,11 @@
 using System.IO;
 using System.Linq;
+using SlotGame.Core;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 using static SlotGame.EditorTools.EditorBuildHelpers;
 
@@ -21,15 +23,26 @@ namespace SlotGame.EditorTools
         public const string PopupPrefabPath = "Assets/Prefabs/ConfirmPopup.prefab";
         public const string DoublePrefabPath = "Assets/Prefabs/DoubleOrNothing.prefab";
         public const string CoinPrefabPath = "Assets/Prefabs/Coin.prefab";
-        public const string BannerMaterialPath = "Assets/UI/BannerText.mat";
+        public const string AcePrefabPath = "Assets/Prefabs/AceChallenge.prefab";
+        public const string SettingsPrefabPath = "Assets/Prefabs/Settings.prefab";
+        public const string FloatingLightPrefabPath = "Assets/Prefabs/FloatingLight.prefab";
+        public const string TextFontPath = "Assets/UI/Fonts/Text.asset";
+        public const string DisplayFontPath = "Assets/UI/Fonts/Display.asset";
+        public const string BannerMaterialPath = "Assets/UI/Materials/BannerText.mat";
+        public const string LightMaterialPath = "Assets/UI/Materials/Light.mat";
         public const string LeverControllerPath = "Assets/Animations/Lever.controller";
+        public const string OriginalLeverControllerPath = "Assets/Animations/OriginalLever.controller";
 
-        // Sizes below are in pixels of the supplied 816 x 624 machine artwork.
-        public static readonly Vector2 ReelWindowSize = new Vector2(108f, 210f);
+        public static string GlowMaterialPath(string name) => $"Assets/UI/Materials/TextGlow{name}.mat";
+
+        // All sizes are in pixels of a 1920 x 1080 screen, the size the machine was rendered at.
+        public static readonly Vector2 ReelWindowSize = new Vector2(292f, 392f);
 
         private const string SymbolPrefabPath = "Assets/Prefabs/Symbol.prefab";
         private const string SymbolControllerPath = "Assets/Animations/Symbol.controller";
-        private const float SymbolSize = 88f;
+        private const float SymbolSize = 280f;
+        private const int LeverFrames = 7;
+        private const int CoinFrames = 12;
         private const int MaxDoubles = 5;
 
         [MenuItem("Slot Game/Rebuild Assets and Scene")]
@@ -38,6 +51,8 @@ namespace SlotGame.EditorTools
             CreateFolders();
             ConfigureProject();
             ConfigureSprites();
+            CreateFonts();
+            CreateMaterials();
             CreateConfig();
             CreateLeverAnimation();
             CreateSymbolAnimation();
@@ -46,8 +61,10 @@ namespace SlotGame.EditorTools
             CreatePaytableRowPrefab();
             CreatePopupPrefab();
             CreateDoublePrefab();
+            CreateAcePrefab();
+            CreateSettingsPrefab();
             CreateCoinPrefab();
-            CreateBannerMaterial();
+            CreateFloatingLightPrefab();
             AssetDatabase.SaveAssets();
             SceneBuilder.Build();
         }
@@ -55,7 +72,7 @@ namespace SlotGame.EditorTools
         // Git does not keep empty folders, so a fresh clone may not have these.
         private static void CreateFolders()
         {
-            foreach (string folder in new[] { "Animations", "Prefabs", "Scenes" })
+            foreach (string folder in new[] { "Animations", "Prefabs", "Scenes", "UI/Materials" })
             {
                 Directory.CreateDirectory($"Assets/{folder}");
             }
@@ -86,18 +103,91 @@ namespace SlotGame.EditorTools
                 importer.spriteImportMode = SpriteImportMode.Single;
                 importer.mipmapEnabled = false;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
-                if (importer.assetPath.EndsWith("Panels/DisplayBox.png"))
+                if (importer.assetPath.EndsWith("Casino/Plate.png"))
                 {
-                    // Keeps the gold frame the same thickness at any size.
-                    importer.spriteBorder = Vector4.one * 16f;
+                    // Keeps the rounded corners the same at any size.
+                    importer.spriteBorder = Vector4.one * 22f;
                 }
-                else if (importer.assetPath.Contains("Casino/Neon"))
+                else if (importer.assetPath.EndsWith("Casino/Bar.png"))
                 {
-                    importer.spriteBorder = Vector4.one * 32f;
+                    importer.spriteBorder = Vector4.one * 7.5f;
+                }
+                else if (importer.assetPath.EndsWith("Panels/Popup.png"))
+                {
+                    importer.spriteBorder = Vector4.one * 60f;
+                    importer.spritePixelsPerUnit = 157f;
                 }
 
                 importer.SaveAndReimport();
             }
+        }
+
+        private static void CreateFonts()
+        {
+            CreateFont("TitilliumWeb-Bold", TextFontPath);
+            CreateFont("LilitaOne-Regular", DisplayFontPath);
+        }
+
+        // Draws the letters into a texture once, so the web build does not need the font file.
+        private static void CreateFont(string fileName, string path)
+        {
+            const int LetterSize = 110;
+            const int Padding = 14;
+            const int TextureSize = 2048;
+
+            var file = Load<Font>($"Assets/UI/Fonts/{fileName}.ttf");
+            TMP_FontAsset font = TMP_FontAsset.CreateFontAsset(
+                file, LetterSize, Padding, GlyphRenderMode.SDFAA, TextureSize, TextureSize);
+            string letters = new string(Enumerable.Range(32, 95).Select(code => (char)code).ToArray()) + "\u2026";
+            if (!font.TryAddCharacters(letters, out string missing))
+            {
+                Debug.LogWarning($"{fileName} has no picture for: {missing}");
+            }
+
+            font.atlasPopulationMode = AtlasPopulationMode.Static;
+            font.name = Path.GetFileNameWithoutExtension(path);
+            font.material.name = font.name + " Material";
+            font.atlasTexture.name = font.name + " Atlas";
+            AssetDatabase.CreateAsset(font, path);
+            AssetDatabase.AddObjectToAsset(font.material, font);
+            AssetDatabase.AddObjectToAsset(font.atlasTexture, font);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void CreateMaterials()
+        {
+            AssetDatabase.CreateAsset(new Material(Shader.Find("Slot Game/UI Additive")), LightMaterialPath);
+
+            // A thick dark edge and a shadow keep big words readable over anything.
+            var banner = new Material(DisplayFont.material);
+            banner.EnableKeyword("OUTLINE_ON");
+            banner.SetFloat("_OutlineWidth", 0.22f);
+            banner.SetColor("_OutlineColor", new Color(0.16f, 0.01f, 0.2f));
+            banner.SetFloat("_FaceDilate", 0.18f);
+            SetUnderlay(banner, new Color(0.05f, 0f, 0.08f, 0.85f), new Vector2(0.25f, -0.7f), dilate: 0.35f, softness: 0.25f);
+            AssetDatabase.CreateAsset(banner, BannerMaterialPath);
+
+            CreateGlow("Gold", new Color(1f, 0.5f, 0.05f, 0.55f));
+            CreateGlow("Pink", new Color(1f, 0.12f, 0.55f, 0.6f));
+            CreateGlow("Green", new Color(0.05f, 0.9f, 0.4f, 0.5f));
+            CreateGlow("Cyan", new Color(0.05f, 0.65f, 1f, 0.6f));
+        }
+
+        private static void CreateGlow(string name, Color color)
+        {
+            var material = new Material(TextFont.material);
+            SetUnderlay(material, color, Vector2.zero, dilate: 0.55f, softness: 0.9f);
+            AssetDatabase.CreateAsset(material, GlowMaterialPath(name));
+        }
+
+        private static void SetUnderlay(Material material, Color color, Vector2 offset, float dilate, float softness)
+        {
+            material.EnableKeyword("UNDERLAY_ON");
+            material.SetColor("_UnderlayColor", color);
+            material.SetFloat("_UnderlayOffsetX", offset.x);
+            material.SetFloat("_UnderlayOffsetY", offset.y);
+            material.SetFloat("_UnderlayDilate", dilate);
+            material.SetFloat("_UnderlaySoftness", softness);
         }
 
         private static void CreateConfig()
@@ -129,7 +219,9 @@ namespace SlotGame.EditorTools
         private static SymbolDefinition CreateSymbol(string name, int payout, int freeSpins)
         {
             var symbol = LoadOrCreate<SymbolDefinition>($"Assets/Settings/Symbols/{name}.asset");
-            SetField(symbol, "_sprite", LoadSprite($"Symbols/{name}"));
+            SetField(symbol, "_sprite", LoadSprite($"Symbols3D/{name}"));
+            SetField(symbol, "_blurredSprite", LoadSprite($"Symbols3D/{name}Blur"));
+            SetField(symbol, "_originalSprite", LoadSprite($"Symbols/{name}"));
             SetField(symbol, "_payoutMultiplier", payout);
             SetField(symbol, "_freeSpins", freeSpins);
             return symbol;
@@ -148,19 +240,38 @@ namespace SlotGame.EditorTools
             return asset;
         }
 
-        // The artwork has two lever pictures, up and down. The clip swaps between them.
+        // Frame 0 is the lever at rest and the last one is fully pulled. It goes down fast and comes back slowly.
         private static void CreateLeverAnimation()
         {
-            var clip = new AnimationClip();
-            var spriteBinding = EditorCurveBinding.PPtrCurve("", typeof(Image), "m_Sprite");
-            AnimationUtility.SetObjectReferenceCurve(clip, spriteBinding, new[]
-            {
-                new ObjectReferenceKeyframe { time = 0f, value = LoadSprite("Machine/LeverDown") },
-                new ObjectReferenceKeyframe { time = 0.35f, value = LoadSprite("Machine/LeverUp") }
-            });
-            AssetDatabase.CreateAsset(clip, "Assets/Animations/LeverPull.anim");
+            const float DownStep = 0.025f;
+            const float UpStep = 0.06f;
+            const float Hold = 0.12f;
+            float bottom = DownStep * (LeverFrames - 1);
+            var down = Enumerable.Range(0, LeverFrames).Select(i => (time: i * DownStep, frame: i));
+            var up = Enumerable.Range(1, LeverFrames - 1)
+                .Select(i => (time: bottom + Hold + (i - 1) * UpStep, frame: LeverFrames - 1 - i));
+            CreateLeverController(LeverControllerPath, "LeverPull", down.Concat(up)
+                .Select(key => LeverKey(key.time, $"Casino/Lever{key.frame}"))
+                .ToArray());
 
-            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(LeverControllerPath);
+            // The supplied lever has only two pictures.
+            CreateLeverController(OriginalLeverControllerPath, "OriginalLeverPull",
+                LeverKey(0f, "Machine/LeverDown"), LeverKey(0.35f, "Machine/LeverUp"));
+        }
+
+        private static ObjectReferenceKeyframe LeverKey(float time, string spriteName)
+        {
+            return new ObjectReferenceKeyframe { time = time, value = LoadSprite(spriteName) };
+        }
+
+        private static void CreateLeverController(string path, string clipName, params ObjectReferenceKeyframe[] keys)
+        {
+            var clip = new AnimationClip { frameRate = 60f };
+            AnimationUtility.SetObjectReferenceCurve(
+                clip, EditorCurveBinding.PPtrCurve("", typeof(Image), "m_Sprite"), keys);
+            AssetDatabase.CreateAsset(clip, $"Assets/Animations/{clipName}.anim");
+
+            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             controller.AddParameter("Pull", AnimatorControllerParameterType.Trigger);
             AnimatorStateMachine states = controller.layers[0].stateMachine;
             AnimatorState idle = states.AddState("Idle");
@@ -176,10 +287,12 @@ namespace SlotGame.EditorTools
         private static void CreateSymbolAnimation()
         {
             var clip = new AnimationClip();
-            var pulse = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.25f, 1.15f), new Keyframe(0.5f, 1f));
-            clip.SetCurve("", typeof(RectTransform), "m_LocalScale.x", pulse);
-            clip.SetCurve("", typeof(RectTransform), "m_LocalScale.y", pulse);
-            clip.SetCurve("", typeof(RectTransform), "m_LocalScale.z", AnimationCurve.Constant(0f, 0.5f, 1f));
+            var pulse = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.3f, 1.12f), new Keyframe(0.6f, 1f));
+            clip.SetCurve("Picture", typeof(RectTransform), "m_LocalScale.x", pulse);
+            clip.SetCurve("Picture", typeof(RectTransform), "m_LocalScale.y", pulse);
+            clip.SetCurve("Picture", typeof(RectTransform), "m_LocalScale.z", AnimationCurve.Constant(0f, 0.6f, 1f));
+            clip.SetCurve("Glow", typeof(Image), "m_Color.a",
+                new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.3f, 0.95f), new Keyframe(0.6f, 0.35f)));
 
             AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
             settings.loopTime = true;
@@ -207,14 +320,19 @@ namespace SlotGame.EditorTools
 
         private static void CreateSymbolPrefab()
         {
-            Image image = CreateImage("Symbol", null, Vector2.zero, Vector2.one * SymbolSize, LoadSprite("Symbols/Seven"));
-            var animator = image.gameObject.AddComponent<Animator>();
-            animator.runtimeAnimatorController = Load<RuntimeAnimatorController>(SymbolControllerPath);
+            RectTransform root = CreateRect("Symbol", null, Vector2.zero, Vector2.one * SymbolSize);
+            // Stays dark until the symbol wins; its Animator then turns it up.
+            Image glow = CreateImage("Glow", root, Vector2.zero, Vector2.one * SymbolSize * 1.35f, LoadSprite("Casino/Glow"));
+            glow.color = new Color(1f, 0.72f, 0.1f, 0f);
+            Image picture = CreateImage(
+                "Picture", root, Vector2.zero, Vector2.one * SymbolSize, LoadSprite("Symbols3D/Seven"));
 
-            var view = image.gameObject.AddComponent<SymbolView>();
-            SetField(view, "_image", image);
+            var animator = root.gameObject.AddComponent<Animator>();
+            animator.runtimeAnimatorController = Load<RuntimeAnimatorController>(SymbolControllerPath);
+            var view = root.gameObject.AddComponent<SymbolView>();
+            SetField(view, "_picture", picture);
             SetField(view, "_animator", animator);
-            SavePrefab(image.gameObject, SymbolPrefabPath);
+            SavePrefab(root.gameObject, SymbolPrefabPath);
         }
 
         private static void CreateReelPrefab()
@@ -223,30 +341,33 @@ namespace SlotGame.EditorTools
             // Hides the symbols above and below the window.
             reel.gameObject.AddComponent<RectMask2D>();
 
+            Image paper = CreateImage("Paper", reel, Vector2.zero, ReelWindowSize, LoadSprite("Casino/ReelPaper"));
+            RectTransform symbols = CreateRect("Symbols", reel, Vector2.zero, ReelWindowSize);
+            // The drum curves away at the top and bottom, and glass lies over it.
+            Image shade = CreateImage("Shade", reel, Vector2.zero, ReelWindowSize, LoadSprite("Casino/ReelShade"));
+            Image glass = CreateImage("Glass", reel, Vector2.zero, ReelWindowSize, LoadSprite("Casino/Glass"));
+
             var view = reel.gameObject.AddComponent<ReelView>();
             SetField(view, "_symbolPrefab", Load<GameObject>(SymbolPrefabPath).GetComponent<SymbolView>());
-            SetField(view, "_symbolParent", reel);
+            SetField(view, "_symbolParent", symbols);
+            SetField(view, "_casinoParts", new[] { paper.gameObject, shade.gameObject, glass.gameObject });
             SavePrefab(reel.gameObject, ReelPrefabPath);
         }
 
         private static void CreatePaytableRowPrefab()
         {
-            const float IconSize = 50f;
-            RectTransform row = CreateRect("PaytableRow", null, Vector2.zero, new Vector2(320f, 74f));
-            Image[] icons = Enumerable.Range(0, 3)
-                .Select(i => CreateImage(
-                    $"Symbol{i + 1}", row, new Vector2(-133f + i * IconSize, 0f), Vector2.one * IconSize, null))
-                .ToArray();
-
-            TMP_Text payout = CreateText("Payout", row, new Vector2(82f, 0f), new Vector2(156f, 60f), 38f, Color.white);
-            payout.alignment = TextAlignmentOptions.Left;
-            payout.enableAutoSizing = true;
-            payout.fontSizeMin = 18f;
-            payout.fontSizeMax = 38f;
+            RectTransform row = CreateRect("PaytableRow", null, Vector2.zero, new Vector2(290f, 128f));
+            Image symbol = CreateImage("Symbol", row, new Vector2(-78f, 0f), Vector2.one * 132f, null);
+            TMP_Text payout = CreateText(
+                "Payout", row, new Vector2(66f, 0f), new Vector2(170f, 70f), 58f, new Color(1f, 0.82f, 0.45f));
+            payout.font = DisplayFont;
+            TMP_Text freeSpins = CreateText(
+                "FreeSpins", row, new Vector2(66f, -30f), new Vector2(170f, 34f), 22f, new Color(0.5f, 1f, 0.7f));
 
             var view = row.gameObject.AddComponent<PaytableRow>();
-            SetField(view, "_symbolImages", icons);
+            SetField(view, "_symbolImage", symbol);
             SetField(view, "_payoutText", payout);
+            SetField(view, "_freeSpinsText", freeSpins);
             SavePrefab(row.gameObject, PaytableRowPrefabPath);
         }
 
@@ -255,7 +376,7 @@ namespace SlotGame.EditorTools
             // The dark cover also catches clicks, so nothing behind the question can be pressed.
             Image cover = CreateImage("ConfirmPopup", null, Vector2.zero, Vector2.zero, null);
             StretchToParent(cover.rectTransform);
-            cover.color = new Color(0f, 0f, 0f, 0.65f);
+            cover.color = new Color(0.03f, 0f, 0.06f, 0.78f);
             cover.raycastTarget = true;
 
             Transform panel = CreateImage(
@@ -275,19 +396,20 @@ namespace SlotGame.EditorTools
         {
             Image cover = CreateImage("DoubleOrNothing", null, Vector2.zero, Vector2.zero, null);
             StretchToParent(cover.rectTransform);
-            cover.color = new Color(0f, 0f, 0f, 0.65f);
+            cover.color = new Color(0.03f, 0f, 0.06f, 0.78f);
             cover.raycastTarget = true;
 
             Transform panel = CreateImage(
                 "Panel", cover.transform, Vector2.zero, new Vector2(1100f, 640f), LoadSprite("Panels/Popup")).transform;
             TMP_Text question = CreateText(
                 "Question", panel, new Vector2(0f, 195f), new Vector2(980f, 160f), 60f, Color.white);
+            question.font = DisplayFont;
             Image coin = CreateImage(
-                "Coin", panel, new Vector2(0f, 20f), Vector2.one * 180f, LoadSprite("Casino/CoinWin"));
+                "Coin", panel, new Vector2(0f, 20f), Vector2.one * 210f, LoadSprite("Casino/CoinWin"));
             Image[] lamps = Enumerable.Range(0, MaxDoubles)
                 .Select(i => CreateImage(
                     $"Lamp{i + 1}", panel, new Vector2((i - (MaxDoubles - 1) / 2f) * 70f, -110f), Vector2.one * 60f,
-                    LoadSprite("Casino/Bulb")))
+                    LoadSprite("Casino/Lamp")))
                 .ToArray();
 
             var buttonSize = new Vector2(280f, 110f);
@@ -300,25 +422,114 @@ namespace SlotGame.EditorTools
             SetField(view, "_noButton", CreateButton("No", panel, new Vector2(190f, -210f), buttonSize, "No", false));
             SetField(view, "_lamps", lamps);
             SetField(view, "_lampOn", Gold);
-            SetField(view, "_lampOff", new Color(0.27f, 0.24f, 0.43f));
+            SetField(view, "_lampOff", new Color(0.32f, 0.22f, 0.4f));
             SavePrefab(cover.gameObject, DoublePrefabPath);
+        }
+
+        private static void CreateAcePrefab()
+        {
+            Image cover = CreateImage("AceChallenge", null, Vector2.zero, Vector2.zero, null);
+            StretchToParent(cover.rectTransform);
+            cover.color = new Color(0.03f, 0f, 0.06f, 0.92f);
+            cover.raycastTarget = true;
+            Transform root = cover.transform;
+
+            TMP_Text title = CreateText("Title", root, new Vector2(0f, 420f), new Vector2(1500f, 120f), 96f, Gold);
+            title.font = DisplayFont;
+            title.fontSharedMaterial = Load<Material>(BannerMaterialPath);
+            TMP_Text message = CreateText(
+                "Message", root, new Vector2(0f, 335f), new Vector2(1500f, 60f), 38f, new Color(1f, 0.87f, 0.95f));
+            CreateImage("Table", root, new Vector2(0f, -30f), new Vector2(1360f, 640f), LoadSprite("Casino/Table"));
+
+            Button[] cards = Enumerable.Range(0, AceShuffle.CardCount).Select(i =>
+            {
+                Image card = CreateImage(
+                    $"Card{i + 1}", root, new Vector2((i - 1) * 370f, -30f), new Vector2(300f, 420f), LoadSprite("Cards/Back"));
+                card.raycastTarget = true;
+                var button = card.gameObject.AddComponent<Button>();
+                button.targetGraphic = card;
+                button.transition = Selectable.Transition.None;
+                DisableKeyboardSelection(button);
+                return button;
+            }).ToArray();
+
+            Image[] lamps = Enumerable.Range(0, AceShuffle.RoundCount)
+                .Select(i => CreateImage(
+                    $"Lamp{i + 1}", root, new Vector2((i - 1) * 90f, -425f), Vector2.one * 72f, LoadSprite("Casino/Lamp")))
+                .ToArray();
+
+            var view = cover.gameObject.AddComponent<AceChallengeView>();
+            SetField(view, "_titleText", title);
+            SetField(view, "_messageText", message);
+            SetField(view, "_cards", cards);
+            SetField(view, "_fronts", new[] { LoadSprite("Cards/Ace"), LoadSprite("Cards/Queen"), LoadSprite("Cards/Jack") });
+            SetField(view, "_back", LoadSprite("Cards/Back"));
+            SetField(view, "_lamps", lamps);
+            SetField(view, "_lampOn", new Color(1f, 0.82f, 0.35f));
+            SetField(view, "_lampOff", new Color(0.32f, 0.22f, 0.4f));
+            SavePrefab(cover.gameObject, AcePrefabPath);
+        }
+
+        private static void CreateSettingsPrefab()
+        {
+            Image cover = CreateImage("Settings", null, Vector2.zero, Vector2.zero, null);
+            StretchToParent(cover.rectTransform);
+            cover.color = new Color(0.03f, 0f, 0.06f, 0.78f);
+            cover.raycastTarget = true;
+
+            Transform panel = CreateImage(
+                "Panel", cover.transform, Vector2.zero, new Vector2(1160f, 640f), LoadSprite("Panels/Popup")).transform;
+            TMP_Text title = CreateText("Title", panel, new Vector2(0f, 235f), new Vector2(800f, 90f), 66f, Gold, "SETTINGS");
+            title.font = DisplayFont;
+            CreateText("Label", panel, new Vector2(0f, 160f), new Vector2(900f, 50f), 34f, Color.white, "Choose the graphics");
+
+            var view = cover.gameObject.AddComponent<SettingsView>();
+            SetField(view, "_casinoButton", CreateArtChoice(
+                panel, -262f, "Night Casino 3D", "Symbols3D", out GameObject casinoMark));
+            SetField(view, "_originalButton", CreateArtChoice(
+                panel, 262f, "Underpin Original", "Symbols", out GameObject originalMark));
+            SetField(view, "_casinoMark", casinoMark);
+            SetField(view, "_originalMark", originalMark);
+            SetField(view, "_closeButton",
+                CreateButton("Close", panel, new Vector2(515f, 255f), Vector2.one * 80f, "Close", true));
+            SavePrefab(cover.gameObject, SettingsPrefabPath);
+        }
+
+        // A card with three symbols in one art style. The mark is shown on the style in use.
+        private static Button CreateArtChoice(
+            Transform panel, float x, string label, string symbolFolder, out GameObject mark)
+        {
+            var size = new Vector2(480f, 330f);
+            Button button = CreatePictureButton(label, panel, new Vector2(x, -55f), size, "Casino/Plate");
+            Transform card = button.transform;
+            string[] symbols = { "Cherry", "Seven", "Bell" };
+            for (int i = 0; i < symbols.Length; i++)
+            {
+                CreateImage(symbols[i], card, new Vector2((i - 1) * 145f, 65f), Vector2.one * 140f,
+                    LoadSprite($"{symbolFolder}/{symbols[i]}"));
+            }
+
+            CreateText("Name", card, new Vector2(0f, -58f), new Vector2(460f, 60f), 42f, Color.white, label);
+            mark = CreateText(
+                "InUse", card, new Vector2(0f, -115f), new Vector2(460f, 44f), 30f, new Color(0.5f, 1f, 0.7f), "IN USE").gameObject;
+            return button;
         }
 
         private static void CreateCoinPrefab()
         {
-            Image coin = CreateImage("Coin", null, Vector2.zero, Vector2.one * 64f, LoadSprite("Casino/Coin"));
+            Image coin = CreateImage("Coin", null, Vector2.zero, Vector2.one * 84f, LoadSprite("Casino/Coin0"));
             SavePrefab(coin.gameObject, CoinPrefabPath);
         }
 
-        // The normal text material with a dark outline, so big words stay readable over anything.
-        private static void CreateBannerMaterial()
+        public static Sprite[] LoadCoinFrames()
         {
-            var material = new Material(TMP_Settings.defaultFontAsset.material);
-            material.EnableKeyword("OUTLINE_ON");
-            material.SetFloat("_OutlineWidth", 0.25f);
-            material.SetColor("_OutlineColor", new Color(0.08f, 0.02f, 0.2f));
-            material.SetFloat("_FaceDilate", 0.2f);
-            AssetDatabase.CreateAsset(material, BannerMaterialPath);
+            return Enumerable.Range(0, CoinFrames).Select(i => LoadSprite($"Casino/Coin{i}")).ToArray();
+        }
+
+        private static void CreateFloatingLightPrefab()
+        {
+            Image light = CreateLight("FloatingLight", null, Vector2.zero, Vector2.one * 40f, "Casino/Bokeh", Color.white);
+            SavePrefab(light.gameObject, FloatingLightPrefabPath);
         }
 
         private static void SavePrefab(GameObject instance, string path)

@@ -18,12 +18,18 @@ namespace SlotGame
         [SerializeField] private TMP_Text _netText;
         [SerializeField] private TMP_Text _streakText;
         [SerializeField] private TMP_Text _messageText;
-        [SerializeField] private TMP_Text _soundText;
+        [Tooltip("Shown in place of the streak when there is none.")]
+        [SerializeField] private GameObject _tip;
         [SerializeField] private Button _lowerBetButton;
         [SerializeField] private Button _raiseBetButton;
         [SerializeField] private Button _allInButton;
+        [SerializeField] private Button _spinButton;
         [SerializeField] private Button _newGameButton;
+        [SerializeField] private Button _settingsButton;
         [SerializeField] private Button _soundButton;
+        [SerializeField] private Slider _volumeSlider;
+        [SerializeField] private Sprite _soundOnSprite;
+        [SerializeField] private Sprite _soundOffSprite;
 
         [SerializeField] private Color _gainColor = Color.green;
         [SerializeField] private Color _lossColor = Color.white;
@@ -31,16 +37,22 @@ namespace SlotGame
         public event Action LowerBetClicked;
         public event Action RaiseBetClicked;
         public event Action AllInClicked;
+        public event Action SpinClicked;
         public event Action NewGameClicked;
+        public event Action SettingsClicked;
         public event Action SoundClicked;
+        public event Action<float> VolumeChanged;
 
         private void Awake()
         {
             _lowerBetButton.onClick.AddListener(() => LowerBetClicked?.Invoke());
             _raiseBetButton.onClick.AddListener(() => RaiseBetClicked?.Invoke());
             _allInButton.onClick.AddListener(() => AllInClicked?.Invoke());
+            _spinButton.onClick.AddListener(() => SpinClicked?.Invoke());
             _newGameButton.onClick.AddListener(() => NewGameClicked?.Invoke());
+            _settingsButton.onClick.AddListener(() => SettingsClicked?.Invoke());
             _soundButton.onClick.AddListener(() => SoundClicked?.Invoke());
+            _volumeSlider.onValueChanged.AddListener(volume => VolumeChanged?.Invoke(volume));
         }
 
         public void ShowMessage(string message)
@@ -66,23 +78,27 @@ namespace SlotGame
         /// <summary>What the round really gained or lost, so a small win never hides a loss.</summary>
         public void ShowNet(long net)
         {
-            _netText.text = net == 0 ? "NET 0" : $"NET {net:+#,0;-#,0}";
+            _netText.text = net.ToString("+#,0;-#,0;0");
             _netText.color = net > 0 ? _gainColor : _lossColor;
         }
 
         public void ClearNet()
         {
-            _netText.text = "";
+            _netText.text = "0";
+            _netText.color = _lossColor;
         }
 
         public void ShowStreak(int streak)
         {
-            _streakText.text = streak >= 2 ? $"{streak} WINS IN A ROW!" : "";
+            bool isStreak = streak >= 2;
+            _streakText.text = isStreak ? $"<size=48%><color=#D8A8DC>STREAK</color></size>\n{streak} IN A ROW" : "";
+            _tip.SetActive(!isStreak);
         }
 
-        public void ShowSound(bool isOn)
+        public void ShowSound(bool isOn, float volume)
         {
-            _soundText.text = isOn ? "SOUND: ON" : "SOUND: OFF";
+            _soundButton.image.sprite = isOn ? _soundOnSprite : _soundOffSprite;
+            _volumeSlider.SetValueWithoutNotify(isOn ? volume : 0f);
         }
 
         /// <summary>Updates the bet and turns off any button that would do nothing.</summary>
@@ -92,7 +108,9 @@ namespace SlotGame
             _lowerBetButton.interactable = !isPlaying && machine.CanLowerBet;
             _raiseBetButton.interactable = !isPlaying && machine.CanRaiseBet;
             _allInButton.interactable = !isPlaying && machine.CanGoAllIn;
+            _spinButton.interactable = !isPlaying;
             _newGameButton.interactable = !isPlaying;
+            _settingsButton.interactable = !isPlaying;
         }
 
         /// <summary>Counts the win up while adding it to the balance on screen.</summary>
