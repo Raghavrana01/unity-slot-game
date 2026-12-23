@@ -2,6 +2,8 @@
 
 A three reel slot machine in a neon night casino, made with Unity 6 (6000.3.31f1) for the Underpin Services game development assignment. The machine and the four symbols are 3D versions of the supplied artwork, and the supplied buttons and popup are used as they came. **Settings (the gear button) switches to the supplied artwork, untouched.** It is single player and uses play chips only.
 
+**[Play it in your browser](https://raghavrana01.github.io/unity-slot-game/Build/WebGL/)**, or read the [two-page design brief](Docs/Jackpot-design-brief.pdf) on how the game changed over four versions and why.
+
 | Night Casino 3D | Underpin Original, the comeback game and the odds test |
 | --- | --- |
 | ![The 3D casino machine](Docs/night-casino.jpg) | ![The supplied machine and symbols](Docs/underpin-original.jpg) |
@@ -30,6 +32,8 @@ A three reel slot machine in a neon night casino, made with Unity 6 (6000.3.31f1
 About one spin in nine wins. Over many spins the machine pays back 98.0% of what is bet, with every bonus below included.
 
 ## Run the WebGL build
+
+The quickest way is the [online version](https://raghavrana01.github.io/unity-slot-game/Build/WebGL/). It is the build in this repository, hosted on GitHub Pages. To run it on your own computer, follow the steps below.
 
 Browsers block Unity builds opened directly from a folder, so the build needs a small local web server:
 
@@ -130,7 +134,7 @@ Assets/
                    Casino, Cards and Symbols3D were made for this project
   WebGLTemplates/  Page that keeps the game 16:9 at any window size
 Build/WebGL/       Playable build
-Docs/              Screenshots used on this page
+Docs/              Design brief, and the screenshots used on this page
 ```
 
 Run the tests from Window > General > Test Runner > EditMode. The menu Slot Game > Build WebGL makes a new build.
