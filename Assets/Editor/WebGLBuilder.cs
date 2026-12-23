@@ -16,6 +16,9 @@ namespace SlotGame.EditorTools
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
 
+            // A page of our own that keeps the game 16:9 and as large as the window allows.
+            PlayerSettings.WebGL.template = "PROJECT:Jackpot";
+
             BuildReport report = BuildPipeline.BuildPlayer(
                 EditorBuildSettings.scenes, OutputFolder, BuildTarget.WebGL, BuildOptions.None);
 

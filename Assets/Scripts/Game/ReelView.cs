@@ -41,9 +41,9 @@ namespace SlotGame
         }
 
         /// <summary>Turns the reel and finishes on <paramref name="targetStop"/>.</summary>
-        public IEnumerator Spin(int targetStop, int fullTurns, float duration)
+        public IEnumerator Spin(int targetStop, int fullTurns, float duration, float slowDownShare)
         {
-            var motion = new ReelMotion(_currentStop, targetStop, _strip.Count, fullTurns, duration);
+            var motion = new ReelMotion(_currentStop, targetStop, _strip.Count, fullTurns, duration, slowDownShare);
             float bounceStart = duration - BounceSeconds / 2f;
             float end = bounceStart + BounceSeconds;
 

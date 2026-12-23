@@ -9,6 +9,9 @@ namespace SlotGame.EditorTools
     internal static class EditorBuildHelpers
     {
         public static readonly Color Gold = new Color(1f, 0.78f, 0.35f);
+        public static readonly Color Pink = new Color(1f, 0.24f, 0.67f);
+        public static readonly Color Cyan = new Color(0.2f, 0.92f, 1f);
+        public static readonly Color Violet = new Color(0.59f, 0.31f, 1f);
 
         public static Sprite LoadSprite(string pathInSprites)
         {
@@ -49,6 +52,12 @@ namespace SlotGame.EditorTools
                     break;
                 case int number:
                     property.intValue = number;
+                    break;
+                case float number:
+                    property.floatValue = number;
+                    break;
+                case Color color:
+                    property.colorValue = color;
                     break;
                 case System.Array array:
                     property.arraySize = array.Length;
@@ -123,6 +132,29 @@ namespace SlotGame.EditorTools
                 selectedSprite = image.sprite,
                 disabledSprite = hasDisabledSprite ? LoadSprite($"Buttons/{spriteName}Disabled") : null
             };
+            DisableKeyboardSelection(button);
+            return button;
+        }
+
+        /// <summary>Creates a glowing button with words on it.</summary>
+        public static Button CreateNeonButton(
+            string name, Transform parent, Vector2 position, Vector2 size, Color color, string words, float fontSize,
+            out TMP_Text label)
+        {
+            Image image = CreateImage(name, parent, position, size, LoadSprite("Casino/NeonButton"));
+            image.color = color;
+            image.raycastTarget = true;
+            label = CreateText("Label", image.transform, Vector2.zero, size, fontSize, Color.white, words);
+
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            ColorBlock colors = button.colors;
+            colors.normalColor = new Color(0.85f, 0.85f, 0.85f);
+            colors.selectedColor = colors.normalColor;
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(0.6f, 0.6f, 0.6f);
+            colors.disabledColor = new Color(0.4f, 0.4f, 0.4f, 0.7f);
+            button.colors = colors;
             DisableKeyboardSelection(button);
             return button;
         }

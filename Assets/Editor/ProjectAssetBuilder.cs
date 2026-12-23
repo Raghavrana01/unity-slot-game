@@ -19,6 +19,9 @@ namespace SlotGame.EditorTools
         public const string ReelPrefabPath = "Assets/Prefabs/Reel.prefab";
         public const string PaytableRowPrefabPath = "Assets/Prefabs/PaytableRow.prefab";
         public const string PopupPrefabPath = "Assets/Prefabs/ConfirmPopup.prefab";
+        public const string DoublePrefabPath = "Assets/Prefabs/DoubleOrNothing.prefab";
+        public const string CoinPrefabPath = "Assets/Prefabs/Coin.prefab";
+        public const string BannerMaterialPath = "Assets/UI/BannerText.mat";
         public const string LeverControllerPath = "Assets/Animations/Lever.controller";
 
         // Sizes below are in pixels of the supplied 816 x 624 machine artwork.
@@ -27,6 +30,7 @@ namespace SlotGame.EditorTools
         private const string SymbolPrefabPath = "Assets/Prefabs/Symbol.prefab";
         private const string SymbolControllerPath = "Assets/Animations/Symbol.controller";
         private const float SymbolSize = 88f;
+        private const int MaxDoubles = 5;
 
         [MenuItem("Slot Game/Rebuild Assets and Scene")]
         public static void BuildAll()
@@ -41,11 +45,14 @@ namespace SlotGame.EditorTools
             CreateReelPrefab();
             CreatePaytableRowPrefab();
             CreatePopupPrefab();
+            CreateDoublePrefab();
+            CreateCoinPrefab();
+            CreateBannerMaterial();
             AssetDatabase.SaveAssets();
             SceneBuilder.Build();
         }
 
-        // Assets cannot be saved into a folder that does not exist yet.
+        // Git does not keep empty folders, so a fresh clone may not have these.
         private static void CreateFolders()
         {
             foreach (string folder in new[] { "Animations", "Prefabs", "Scenes" })
@@ -84,6 +91,10 @@ namespace SlotGame.EditorTools
                     // Keeps the gold frame the same thickness at any size.
                     importer.spriteBorder = Vector4.one * 16f;
                 }
+                else if (importer.assetPath.Contains("Casino/Neon"))
+                {
+                    importer.spriteBorder = Vector4.one * 32f;
+                }
 
                 importer.SaveAndReimport();
             }
@@ -93,7 +104,7 @@ namespace SlotGame.EditorTools
         {
             SymbolDefinition cherry = CreateSymbol("Cherry", payout: 5, freeSpins: 0);
             SymbolDefinition bell = CreateSymbol("Bell", payout: 8, freeSpins: 3);
-            SymbolDefinition bar = CreateSymbol("Bar", payout: 20, freeSpins: 0);
+            SymbolDefinition bar = CreateSymbol("Bar", payout: 15, freeSpins: 0);
             SymbolDefinition seven = CreateSymbol("Seven", payout: 100, freeSpins: 0);
 
             // 16 stops: 7 cherries, 4 bells, 3 bars and 2 sevens. The fewer stops, the bigger the prize.
@@ -109,6 +120,10 @@ namespace SlotGame.EditorTools
             SetField(config, "_bets", new[] { 10, 50, 100 });
             SetField(config, "_startingBalance", 1000);
             SetField(config, "_freeSpinMultiplier", 2);
+            SetField(config, "_maxDoubles", MaxDoubles);
+            SetField(config, "_maxStreakMultiplier", 3);
+            SetField(config, "_lossesPerSurprise", 40);
+            SetField(config, "_surprises", new[] { 1, 1, 1, 1, 1, 1, 2, 2, 2, 5 });
         }
 
         private static SymbolDefinition CreateSymbol(string name, int payout, int freeSpins)
@@ -254,6 +269,56 @@ namespace SlotGame.EditorTools
             SetField(popup, "_yesButton", CreateButton("Yes", panel, new Vector2(-190f, -110f), buttonSize, "Yes", false));
             SetField(popup, "_noButton", CreateButton("No", panel, new Vector2(190f, -110f), buttonSize, "No", false));
             SavePrefab(cover.gameObject, PopupPrefabPath);
+        }
+
+        private static void CreateDoublePrefab()
+        {
+            Image cover = CreateImage("DoubleOrNothing", null, Vector2.zero, Vector2.zero, null);
+            StretchToParent(cover.rectTransform);
+            cover.color = new Color(0f, 0f, 0f, 0.65f);
+            cover.raycastTarget = true;
+
+            Transform panel = CreateImage(
+                "Panel", cover.transform, Vector2.zero, new Vector2(1100f, 640f), LoadSprite("Panels/Popup")).transform;
+            TMP_Text question = CreateText(
+                "Question", panel, new Vector2(0f, 195f), new Vector2(980f, 160f), 60f, Color.white);
+            Image coin = CreateImage(
+                "Coin", panel, new Vector2(0f, 20f), Vector2.one * 180f, LoadSprite("Casino/CoinWin"));
+            Image[] lamps = Enumerable.Range(0, MaxDoubles)
+                .Select(i => CreateImage(
+                    $"Lamp{i + 1}", panel, new Vector2((i - (MaxDoubles - 1) / 2f) * 70f, -110f), Vector2.one * 60f,
+                    LoadSprite("Casino/Bulb")))
+                .ToArray();
+
+            var buttonSize = new Vector2(280f, 110f);
+            var view = cover.gameObject.AddComponent<DoubleOrNothingView>();
+            SetField(view, "_questionText", question);
+            SetField(view, "_coin", coin);
+            SetField(view, "_winSide", LoadSprite("Casino/CoinWin"));
+            SetField(view, "_loseSide", LoadSprite("Casino/CoinLose"));
+            SetField(view, "_yesButton", CreateButton("Yes", panel, new Vector2(-190f, -210f), buttonSize, "Yes", false));
+            SetField(view, "_noButton", CreateButton("No", panel, new Vector2(190f, -210f), buttonSize, "No", false));
+            SetField(view, "_lamps", lamps);
+            SetField(view, "_lampOn", Gold);
+            SetField(view, "_lampOff", new Color(0.27f, 0.24f, 0.43f));
+            SavePrefab(cover.gameObject, DoublePrefabPath);
+        }
+
+        private static void CreateCoinPrefab()
+        {
+            Image coin = CreateImage("Coin", null, Vector2.zero, Vector2.one * 64f, LoadSprite("Casino/Coin"));
+            SavePrefab(coin.gameObject, CoinPrefabPath);
+        }
+
+        // The normal text material with a dark outline, so big words stay readable over anything.
+        private static void CreateBannerMaterial()
+        {
+            var material = new Material(TMP_Settings.defaultFontAsset.material);
+            material.EnableKeyword("OUTLINE_ON");
+            material.SetFloat("_OutlineWidth", 0.25f);
+            material.SetColor("_OutlineColor", new Color(0.08f, 0.02f, 0.2f));
+            material.SetFloat("_FaceDilate", 0.2f);
+            AssetDatabase.CreateAsset(material, BannerMaterialPath);
         }
 
         private static void SavePrefab(GameObject instance, string path)

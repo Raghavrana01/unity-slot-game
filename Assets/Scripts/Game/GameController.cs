@@ -19,16 +19,25 @@ namespace SlotGame
         [SerializeField] private HudView _hud;
         [SerializeField] private PaytableView _paytable;
         [SerializeField] private ConfirmPopup _popup;
+        [SerializeField] private DoubleOrNothingView _double;
+        [SerializeField] private CasinoEffects _effects;
         [SerializeField] private SoundPlayer _sounds;
 
         [Header("Timing, in seconds")]
-        [SerializeField, Min(0.1f)] private float _firstReelDuration = 1.3f;
+        [SerializeField, Min(0.1f)] private float _firstReelDuration = 0.55f;
         [Tooltip("How much longer each reel spins than the one before it.")]
-        [SerializeField, Min(0f)] private float _delayBetweenReels = 0.6f;
+        [SerializeField, Min(0f)] private float _delayBetweenReels = 0.3f;
         [Tooltip("Extra time on the last reel when the others already match.")]
-        [SerializeField, Min(0f)] private float _suspenseDuration = 1.2f;
-        [SerializeField, Min(0f)] private float _winCountDuration = 0.9f;
-        [SerializeField, Min(0f)] private float _pauseBetweenFreeSpins = 0.8f;
+        [SerializeField, Min(0f)] private float _suspenseDuration = 1.7f;
+        [SerializeField, Min(0f)] private float _winCountDuration = 0.7f;
+        [SerializeField, Min(0f)] private float _pauseBetweenFreeSpins = 0.6f;
+        [SerializeField, Min(0.1f)] private float _coinFlipDuration = 0.9f;
+        [Tooltip("Each double in a row makes the next coin flip this much longer.")]
+        [SerializeField, Min(0f)] private float _coinFlipSuspense = 0.35f;
+
+        [Header("Share of the spin spent slowing down")]
+        [SerializeField, Range(0.1f, 0.85f)] private float _normalSlowDown = 0.35f;
+        [SerializeField, Range(0.1f, 0.85f)] private float _suspenseSlowDown = 0.8f;
 
         private CryptoRandomSource _random;
         private SlotMachine _machine;
@@ -56,7 +65,9 @@ namespace SlotGame
             _lever.Pulled += TryPlay;
             _hud.LowerBetClicked += LowerBet;
             _hud.RaiseBetClicked += RaiseBet;
+            _hud.AllInClicked += AskToGoAllIn;
             _hud.NewGameClicked += AskForNewGame;
+            _hud.SoundClicked += ToggleSound;
 
             ShowNewGame();
         }
@@ -66,13 +77,16 @@ namespace SlotGame
             _lever.Pulled -= TryPlay;
             _hud.LowerBetClicked -= LowerBet;
             _hud.RaiseBetClicked -= RaiseBet;
+            _hud.AllInClicked -= AskToGoAllIn;
             _hud.NewGameClicked -= AskForNewGame;
+            _hud.SoundClicked -= ToggleSound;
             _random?.Dispose();
         }
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Space))
+            // Holding Space keeps spinning, one round after another.
+            if (Input.GetKey(KeyCode.Space) && !_isPlaying && !_popup.IsOpen && _machine.CanSpin)
             {
                 TryPlay();
             }
@@ -91,19 +105,33 @@ namespace SlotGame
                 return;
             }
 
-            StartCoroutine(PlayRound());
+            StartCoroutine(PlayRound(isAllIn: false));
         }
 
-        /// <summary>One paid spin, followed by any free spins it wins.</summary>
-        private IEnumerator PlayRound()
+        /// <summary>One paid spin, any free spins it wins, and the chance to double the win.</summary>
+        private IEnumerator PlayRound(bool isAllIn)
         {
             SetPlaying(true);
-            yield return PlaySpin();
+            _hud.ClearNet();
+            long balanceAtStart = _machine.Balance;
+            if (isAllIn)
+            {
+                _sounds.PlayAllIn();
+                _effects.AllIn();
+                yield return new WaitForSeconds(1f);
+            }
 
+            yield return PlaySpin(isAllIn);
             while (_machine.HasFreeSpins)
             {
                 yield return new WaitForSeconds(_pauseBetweenFreeSpins);
-                yield return PlaySpin();
+                yield return PlaySpin(isAllIn: false);
+            }
+
+            _hud.ShowNet(_machine.Balance - balanceAtStart);
+            if (_machine.CanDouble)
+            {
+                yield return OfferToDouble(balanceAtStart);
             }
 
             SetPlaying(false);
@@ -113,15 +141,16 @@ namespace SlotGame
             }
         }
 
-        private IEnumerator PlaySpin()
+        private IEnumerator PlaySpin(bool isAllIn)
         {
             SetReelsWinning(false);
             _hud.ShowWin(0);
 
             // The balance already includes the win here, but the player must not see it yet.
-            SpinResult result = _machine.Spin();
-            int balanceBeforeWin = _machine.Balance - result.Payout;
+            SpinResult result = _machine.Spin(isAllIn);
+            long balanceBeforeWin = _machine.Balance - result.Payout;
             _hud.ShowBalance(balanceBeforeWin);
+            _hud.ShowBet(result.Bet);
             _hud.ShowMessage(result.WasFreeSpin
                 ? $"FREE SPIN  X{_config.FreeSpinMultiplier}"
                 : "GOOD LUCK!");
@@ -130,16 +159,81 @@ namespace SlotGame
             _sounds.PlayLeverPull();
             yield return SpinReels(result.Stops);
 
+            _hud.ShowStreak(result.Streak);
             if (result.IsWin)
             {
                 yield return CelebrateWin(result, balanceBeforeWin);
             }
             else
             {
-                _hud.ShowMessage(_machine.HasFreeSpins
-                    ? $"{_machine.FreeSpinsLeft} FREE SPINS LEFT"
-                    : "TRY AGAIN");
+                yield return ShowLoss(result, balanceBeforeWin);
             }
+        }
+
+        private IEnumerator ShowLoss(SpinResult result, long balanceBeforeWin)
+        {
+            if (result.Surprise > 0)
+            {
+                _hud.ShowMessage("ON THE HOUSE!");
+                _effects.Surprise($"+{result.Surprise:N0} CHIPS");
+                yield return _hud.CountUpWin(balanceBeforeWin, result.Surprise, _winCountDuration);
+            }
+            else if (_machine.HasFreeSpins)
+            {
+                _hud.ShowMessage($"{_machine.FreeSpinsLeft} FREE SPINS LEFT");
+            }
+            else if (result.IsNearMiss)
+            {
+                _hud.ShowMessage("SO CLOSE!");
+                _sounds.PlayNearMiss();
+            }
+            else
+            {
+                _hud.ShowMessage("TRY AGAIN");
+            }
+        }
+
+        private IEnumerator OfferToDouble(long balanceAtStart)
+        {
+            // After free spins the last spin may have lost, so show what the whole round won.
+            _hud.ShowWin(_machine.Pot);
+            _hud.ShowMessage($"YOU WON {_machine.Pot:N0}");
+            yield return new WaitForSeconds(0.5f);
+            while (_machine.CanDouble)
+            {
+                int winsBefore = _machine.DoublesWon;
+                yield return _double.Ask(_machine.Pot, winsBefore);
+                _sounds.PlayButtonClick();
+                if (!_double.IsAccepted)
+                {
+                    break;
+                }
+
+                // As with the reels, the coin only acts out a result that is already decided.
+                bool isWin = _machine.DoubleOrNothing();
+                _sounds.PlayCoinFlip();
+                yield return _double.Flip(isWin, winsBefore, _coinFlipDuration + _coinFlipSuspense * winsBefore);
+
+                _hud.ShowBalance(_machine.Balance);
+                _hud.ShowWin(_machine.Pot);
+                _hud.ShowNet(_machine.Balance - balanceAtStart);
+                if (isWin)
+                {
+                    _effects.Doubled(_machine.DoublesWon);
+                    _hud.ShowMessage("DOUBLED!");
+                }
+                else
+                {
+                    _sounds.PlayBust();
+                    _effects.Bust();
+                    _hud.ShowMessage("BUSTED!");
+                }
+
+                yield return new WaitForSeconds(1.2f);
+            }
+
+            _machine.KeepPot();
+            _double.Close();
         }
 
         private IEnumerator SpinReels(IReadOnlyList<int> stops)
@@ -150,26 +244,38 @@ namespace SlotGame
             for (int i = 0; i < _reels.Length; i++)
             {
                 float duration = _firstReelDuration + i * _delayBetweenReels;
-                int fullTurns = 1 + i;
+                float slowDown = _normalSlowDown;
+                int fullTurns = i == 0 ? 1 : 2;
                 if (i == _reels.Length - 1 && AllButLastMatch(stops))
                 {
                     duration += _suspenseDuration;
+                    slowDown = _suspenseSlowDown;
                     fullTurns++;
+                    StartCoroutine(BuildSuspense(_firstReelDuration + (i - 1) * _delayBetweenReels));
                 }
 
-                StartCoroutine(SpinReel(_reels[i], stops[i], fullTurns, duration));
+                StartCoroutine(SpinReel(_reels[i], stops[i], fullTurns, duration, slowDown));
             }
 
             yield return new WaitUntil(() => _reelsSpinning == 0);
             _sounds.StopReelLoop();
         }
 
-        private IEnumerator SpinReel(ReelView reel, int stop, int fullTurns, float duration)
+        private IEnumerator SpinReel(ReelView reel, int stop, int fullTurns, float duration, float slowDown)
         {
             _reelsSpinning++;
-            yield return reel.Spin(stop, fullTurns, duration);
+            yield return reel.Spin(stop, fullTurns, duration, slowDown);
             _sounds.PlayReelStop();
             _reelsSpinning--;
+        }
+
+        // Waits until the player can see that all reels but the last one match.
+        private IEnumerator BuildSuspense(float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            _hud.ShowMessage("ONE MORE...");
+            _sounds.PlaySuspense();
+            _effects.Suspense(_suspenseDuration);
         }
 
         private bool AllButLastMatch(IReadOnlyList<int> stops)
@@ -186,7 +292,7 @@ namespace SlotGame
             return true;
         }
 
-        private IEnumerator CelebrateWin(SpinResult result, int balanceBeforeWin)
+        private IEnumerator CelebrateWin(SpinResult result, long balanceBeforeWin)
         {
             SetReelsWinning(true);
 
@@ -206,6 +312,7 @@ namespace SlotGame
                 _sounds.PlayWin();
             }
 
+            _effects.Celebrate((float)((double)result.Payout / result.Bet));
             yield return _hud.CountUpWin(balanceBeforeWin, result.Payout, _winCountDuration);
         }
 
@@ -246,16 +353,36 @@ namespace SlotGame
             _hud.ShowControls(_machine, _isPlaying);
         }
 
+        private void AskToGoAllIn()
+        {
+            _sounds.PlayButtonClick();
+            _popup.Ask($"Bet all {_machine.Balance:N0} chips on one spin?", isYes =>
+            {
+                _sounds.PlayButtonClick();
+                if (isYes)
+                {
+                    StartCoroutine(PlayRound(isAllIn: true));
+                }
+            });
+        }
+
+        private void ToggleSound()
+        {
+            _sounds.Toggle();
+            _hud.ShowSound(_sounds.IsOn);
+            _sounds.PlayButtonClick();
+        }
+
         private void AskForNewGame()
         {
             _sounds.PlayButtonClick();
-            _popup.Ask($"Start again with {_machine.Rules.StartingBalance:N0} credits?", StartNewGameIfYes);
+            _popup.Ask($"Start again with {_machine.Rules.StartingBalance:N0} chips?", StartNewGameIfYes);
         }
 
         private void AskToRefill()
         {
             _popup.Ask(
-                $"You are out of credits.\nPlay again with {_machine.Rules.StartingBalance:N0}?",
+                $"You are out of chips.\nPlay again with {_machine.Rules.StartingBalance:N0}?",
                 StartNewGameIfYes);
         }
 
@@ -275,6 +402,8 @@ namespace SlotGame
             SetPlaying(false);
             _hud.ShowBalance(_machine.Balance);
             _hud.ShowWin(0);
+            _hud.ShowStreak(0);
+            _hud.ClearNet();
             _hud.ShowMessage("PULL THE LEVER");
         }
     }
