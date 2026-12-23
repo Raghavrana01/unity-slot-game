@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      html, body { height: 100%; margin: 0; background: #0b0524; overflow: hidden; }
+      /* The largest 16:9 box that fits the window, so nothing is ever cut off. */
+      #game { position: fixed; inset: 0; margin: auto; width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); }
+      #canvas { display: block; width: 100%; height: 100%; outline: none; }
+      #loading { position: absolute; inset: 0; margin: auto; width: 40%; height: 12px; border: 2px solid #ffc759; border-radius: 8px; overflow: hidden; }
+      #progress { width: 0; height: 100%; background: #ffc759; }
+      #error { position: absolute; inset: 0; margin: auto; height: 3em; color: #fff; font: 18px sans-serif; text-align: center; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="game">
+      <canvas id="canvas" tabindex="-1"></canvas>
+      <div id="loading"><div id="progress"></div></div>
+      <p id="error" hidden></p>
+    </div>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      const canvas = document.getElementById("canvas");
+      const loading = document.getElementById("loading");
+      const progress = document.getElementById("progress");
+      const error = document.getElementById("error");
+
+      createUnityInstance(canvas, {
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}}
+      }, share => { progress.style.width = 100 * share + "%"; })
+        .then(() => {
+          loading.hidden = true;
+          canvas.focus();
+        })
+        .catch(message => {
+          loading.hidden = true;
+          error.hidden = false;
+          error.textContent = "The game could not start: " + message;
+        });
+    </script>
+  </body>
+</html>
