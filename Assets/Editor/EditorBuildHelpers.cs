@@ -184,6 +184,15 @@ namespace SlotGame.EditorTools
             return button;
         }
 
+        /// <summary>A plain dark button with a gold edge and words on it.</summary>
+        public static Button CreateTextButton(
+            string name, Transform parent, Vector2 position, Vector2 size, string words, float fontSize)
+        {
+            Button button = CreatePictureButton(name, parent, position, size, "Casino/Plate");
+            CreateText("Words", button.transform, Vector2.zero, size, fontSize, Gold, words);
+            return button;
+        }
+
         private static void AddMotion(Selectable selectable)
         {
             SetField(selectable.gameObject.AddComponent<ButtonMotion>(), "_selectable", selectable);

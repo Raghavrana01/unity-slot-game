@@ -25,6 +25,7 @@ namespace SlotGame.EditorTools
         public const string CoinPrefabPath = "Assets/Prefabs/Coin.prefab";
         public const string AcePrefabPath = "Assets/Prefabs/AceChallenge.prefab";
         public const string SettingsPrefabPath = "Assets/Prefabs/Settings.prefab";
+        public const string RecordsPrefabPath = "Assets/Prefabs/Records.prefab";
         public const string FloatingLightPrefabPath = "Assets/Prefabs/FloatingLight.prefab";
         public const string TextFontPath = "Assets/UI/Fonts/Text.asset";
         public const string DisplayFontPath = "Assets/UI/Fonts/Display.asset";
@@ -51,6 +52,7 @@ namespace SlotGame.EditorTools
             CreateFolders();
             ConfigureProject();
             ConfigureSprites();
+            ConfigureSounds();
             CreateFonts();
             CreateMaterials();
             CreateConfig();
@@ -63,6 +65,7 @@ namespace SlotGame.EditorTools
             CreateDoublePrefab();
             CreateAcePrefab();
             CreateSettingsPrefab();
+            CreateRecordsPrefab();
             CreateCoinPrefab();
             CreateFloatingLightPrefab();
             AssetDatabase.SaveAssets();
@@ -118,6 +121,20 @@ namespace SlotGame.EditorTools
                     importer.spritePixelsPerUnit = 157f;
                 }
 
+                importer.SaveAndReimport();
+            }
+        }
+
+        // Loads every sound with the game, so the first lever pull is not late.
+        private static void ConfigureSounds()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Sounds" }))
+            {
+                var importer = (AudioImporter)AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid));
+                AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+                settings.preloadAudioData = true;
+                settings.loadType = AudioClipLoadType.DecompressOnLoad;
+                importer.defaultSampleSettings = settings;
                 importer.SaveAndReimport();
             }
         }
@@ -513,6 +530,70 @@ namespace SlotGame.EditorTools
             mark = CreateText(
                 "InUse", card, new Vector2(0f, -115f), new Vector2(460f, 44f), 30f, new Color(0.5f, 1f, 0.7f), "IN USE").gameObject;
             return button;
+        }
+
+        // Records on the left, the odds test on the right.
+        private static void CreateRecordsPrefab()
+        {
+            const float RecordsX = -290f;
+            const float OddsX = 235f;
+            Image cover = CreateImage("Records", null, Vector2.zero, Vector2.zero, null);
+            StretchToParent(cover.rectTransform);
+            cover.color = new Color(0.03f, 0f, 0.06f, 0.78f);
+            cover.raycastTarget = true;
+
+            Transform panel = CreateImage(
+                "Panel", cover.transform, Vector2.zero, new Vector2(1160f, 700f), LoadSprite("Panels/Popup")).transform;
+            CreateHeading("RecordsTitle", panel, new Vector2(RecordsX, 255f), "YOUR RECORDS");
+            CreateHeading("OddsTitle", panel, new Vector2(OddsX, 255f), "TEST THE ODDS");
+
+            var view = cover.gameObject.AddComponent<RecordsView>();
+            SetField(view, "_biggestWinText", CreateRecord(panel, new Vector2(RecordsX, 130f), "Biggest win"));
+            SetField(view, "_bestStreakText", CreateRecord(panel, new Vector2(RecordsX, -40f), "Most wins in a row"));
+            SetField(view, "_spinsPlayedText", CreateRecord(panel, new Vector2(RecordsX, -210f), "Spins played"));
+            SetField(view, "_closeButton",
+                CreateButton("Close", panel, new Vector2(515f, 285f), Vector2.one * 80f, "Close", true));
+
+            var buttonSize = new Vector2(270f, 76f);
+            var odds = cover.gameObject.AddComponent<OddsTestView>();
+            SetField(odds, "_measuredText", CreateShare(panel, new Vector2(OddsX - 145f, 130f), "Paid back in the test", Gold));
+            SetField(odds, "_calculatedText", CreateShare(
+                panel, new Vector2(OddsX + 145f, 130f), "Calculated from the rules", new Color(0.5f, 1f, 0.7f)));
+            SetField(odds, "_noteText", CreateText(
+                "Note", panel, new Vector2(OddsX, -55f), new Vector2(570f, 170f), 27f, Color.white));
+            SetField(odds, "_shortButton", CreateTextButton(
+                "ShortTest", panel, new Vector2(OddsX - 145f, -215f), buttonSize, "10,000 SPINS", 32f));
+            SetField(odds, "_longButton", CreateTextButton(
+                "LongTest", panel, new Vector2(OddsX + 145f, -215f), buttonSize, "1,000,000 SPINS", 32f));
+            SavePrefab(cover.gameObject, RecordsPrefabPath);
+        }
+
+        private static void CreateHeading(string name, Transform panel, Vector2 position, string words)
+        {
+            CreateText(name, panel, position, new Vector2(480f, 80f), 52f, Gold, words).font = DisplayFont;
+        }
+
+        private static TMP_Text CreateRecord(Transform panel, Vector2 position, string label)
+        {
+            Transform plate = CreateImage(label, panel, position, new Vector2(400f, 150f), LoadSprite("Casino/Plate")).transform;
+            CreateText("Label", plate, new Vector2(0f, 42f), new Vector2(380f, 40f), 28f, new Color(0.85f, 0.66f, 0.87f), label);
+            return CreateBigNumber(plate, new Vector2(0f, -20f), new Vector2(370f, 90f), Color.white);
+        }
+
+        private static TMP_Text CreateShare(Transform panel, Vector2 position, string label, Color color)
+        {
+            Transform plate = CreateImage(label, panel, position, new Vector2(280f, 150f), LoadSprite("Casino/Plate")).transform;
+            CreateText("Label", plate, new Vector2(0f, 44f), new Vector2(270f, 40f), 23f, Color.white, label);
+            return CreateBigNumber(plate, new Vector2(0f, -18f), new Vector2(260f, 90f), color);
+        }
+
+        private static TMP_Text CreateBigNumber(Transform parent, Vector2 position, Vector2 size, Color color)
+        {
+            TMP_Text number = CreateText("Number", parent, position, size, 72f, color);
+            number.enableAutoSizing = true;
+            number.fontSizeMin = 24f;
+            number.fontSizeMax = 72f;
+            return number;
         }
 
         private static void CreateCoinPrefab()

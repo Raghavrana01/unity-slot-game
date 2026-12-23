@@ -20,6 +20,8 @@ namespace SlotGame
         [SerializeField] private PaytableView _paytable;
         [SerializeField] private ConfirmPopup _popup;
         [SerializeField] private SettingsView _settings;
+        [SerializeField] private RecordsView _recordsView;
+        [SerializeField] private OddsTestView _oddsTest;
         [SerializeField] private ArtSwitcher _art;
         [SerializeField] private DoubleOrNothingView _double;
         [SerializeField] private AceChallengeView _ace;
@@ -49,16 +51,18 @@ namespace SlotGame
 
         private CryptoRandomSource _random;
         private SlotMachine _machine;
+        private PlayerRecords _records;
         private int _highestPayout;
         private bool _isPlaying;
         private int _reelsSpinning;
 
-        private bool IsAsking => _popup.IsOpen || _settings.IsOpen;
+        private bool IsAsking => _popup.IsOpen || _settings.IsOpen || _recordsView.IsOpen;
 
         private void Start()
         {
             _random = new CryptoRandomSource();
             _machine = new SlotMachine(_config.CreateRules(_reels.Length), _random);
+            _records = SavedRecords.Load();
 
             foreach (SymbolRule symbol in _machine.Rules.Symbols)
             {
@@ -71,7 +75,7 @@ namespace SlotGame
             }
 
             _paytable.Initialise(_config.Symbols);
-
+            _oddsTest.Initialise(_machine.Rules, _random);
             ShowArt();
 
             foreach (LeverView lever in _levers)
@@ -85,6 +89,9 @@ namespace SlotGame
             _hud.AllInClicked += AskToGoAllIn;
             _hud.NewGameClicked += AskForNewGame;
             _hud.SettingsClicked += OpenSettings;
+            _hud.RecordsClicked += OpenRecords;
+            _recordsView.Closed += _sounds.PlayButtonClick;
+            _oddsTest.Started += _sounds.PlayButtonClick;
             _settings.ArtChosen += ChooseArt;
             _settings.Closed += _sounds.PlayButtonClick;
             _hud.SoundClicked += ToggleSound;
@@ -107,6 +114,9 @@ namespace SlotGame
             _hud.AllInClicked -= AskToGoAllIn;
             _hud.NewGameClicked -= AskForNewGame;
             _hud.SettingsClicked -= OpenSettings;
+            _hud.RecordsClicked -= OpenRecords;
+            _recordsView.Closed -= _sounds.PlayButtonClick;
+            _oddsTest.Started -= _sounds.PlayButtonClick;
             _settings.ArtChosen -= ChooseArt;
             _settings.Closed -= _sounds.PlayButtonClick;
             _hud.SoundClicked -= ToggleSound;
@@ -159,6 +169,7 @@ namespace SlotGame
                 yield return OfferToDouble(balanceAtStart);
             }
 
+            SavedRecords.Save(_records);
             if (_machine.IsOutOfCredits)
             {
                 yield return new WaitForSeconds(1f);
@@ -237,6 +248,7 @@ namespace SlotGame
 
             // The balance already includes the win here, but the player must not see it yet.
             SpinResult result = _machine.Spin(isAllIn);
+            _records.AddSpin(result);
             long balanceBeforeWin = _machine.Balance - result.Payout;
             _hud.ShowBalance(balanceBeforeWin);
             _hud.ShowBet(result.Bet);
@@ -325,6 +337,11 @@ namespace SlotGame
                 yield return new WaitForSeconds(1.2f);
             }
 
+            if (_records.AddRound(_machine.Pot))
+            {
+                _hud.ShowMessage("NEW BIGGEST WIN!");
+            }
+
             _machine.KeepPot();
             _double.Close();
         }
@@ -347,18 +364,18 @@ namespace SlotGame
                     StartCoroutine(BuildSuspense(_firstReelDuration + (i - 1) * _delayBetweenReels));
                 }
 
-                StartCoroutine(SpinReel(_reels[i], stops[i], fullTurns, duration, slowDown));
+                StartCoroutine(SpinReel(i, stops[i], fullTurns, duration, slowDown));
             }
 
             yield return new WaitUntil(() => _reelsSpinning == 0);
             _sounds.StopReelLoop();
         }
 
-        private IEnumerator SpinReel(ReelView reel, int stop, int fullTurns, float duration, float slowDown)
+        private IEnumerator SpinReel(int reel, int stop, int fullTurns, float duration, float slowDown)
         {
             _reelsSpinning++;
-            yield return reel.Spin(stop, fullTurns, duration, slowDown);
-            _sounds.PlayReelStop();
+            yield return _reels[reel].Spin(stop, fullTurns, duration, slowDown);
+            _sounds.PlayReelStop(reel);
             _reelsSpinning--;
         }
 
@@ -467,6 +484,12 @@ namespace SlotGame
         {
             _sounds.PlayButtonClick();
             _settings.Open(_art.Style);
+        }
+
+        private void OpenRecords()
+        {
+            _sounds.PlayButtonClick();
+            _recordsView.Open(_records);
         }
 
         private void ChooseArt(ArtStyle style)

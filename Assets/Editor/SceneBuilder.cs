@@ -84,6 +84,7 @@ namespace SlotGame.EditorTools
             var doubleOrNothing = CreateHidden<DoubleOrNothingView>(ProjectAssetBuilder.DoublePrefabPath, canvas);
             var ace = CreateHidden<AceChallengeView>(ProjectAssetBuilder.AcePrefabPath, canvas);
             var settings = CreateHidden<SettingsView>(ProjectAssetBuilder.SettingsPrefabPath, canvas);
+            var records = CreateHidden<RecordsView>(ProjectAssetBuilder.RecordsPrefabPath, canvas);
             SoundPlayer sounds = CreateSounds();
             CasinoEffects effects = CreateEffects(canvas, stage, lights, sounds);
             SetField(effects, "_rays", rays);
@@ -98,6 +99,8 @@ namespace SlotGame.EditorTools
             SetField(controller, "_paytable", paytable);
             SetField(controller, "_popup", popup);
             SetField(controller, "_settings", settings);
+            SetField(controller, "_recordsView", records);
+            SetField(controller, "_oddsTest", records.GetComponent<OddsTestView>());
             SetField(controller, "_art", CreateArtSwitcher());
             SetField(controller, "_double", doubleOrNothing);
             SetField(controller, "_ace", ace);
@@ -361,6 +364,10 @@ namespace SlotGame.EditorTools
                 "SettingsPlate", root, new Vector2(546f, 482f), new Vector2(68f, 64f), LoadSprite("Casino/Plate")).transform;
             SetField(hud, "_settingsButton",
                 CreatePictureButton("Settings", settingsPlate, Vector2.zero, Vector2.one * 52f, "Casino/Gear"));
+            RectTransform recordsGroup = CreateGroup(
+                "RecordsGroup", root, new Vector2(722f, 408f), new Vector2(-760f, 430f));
+            SetField(hud, "_recordsButton", CreateTextButton(
+                "Records", recordsGroup, Vector2.zero, new Vector2(256f, 58f), "RECORDS & ODDS", 26f));
             CreateVolumeControl(root, hud);
             return hud;
         }
@@ -487,7 +494,7 @@ namespace SlotGame.EditorTools
             SetField(sounds, "_reelLoop", reelLoop);
             SetField(sounds, "_buttonClick", LoadClip("ButtonClick"));
             SetField(sounds, "_leverPull", LoadClip("LeverPull"));
-            SetField(sounds, "_reelStop", LoadClip("ReelStop"));
+            SetField(sounds, "_reelStops", new[] { LoadClip("ReelStop1"), LoadClip("ReelStop2"), LoadClip("ReelStop3") });
             SetField(sounds, "_win", LoadClip("Win"));
             SetField(sounds, "_freeSpins", LoadClip("FreeSpins"));
             SetField(sounds, "_jackpot", LoadClip("Jackpot"));

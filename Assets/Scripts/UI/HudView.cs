@@ -26,6 +26,7 @@ namespace SlotGame
         [SerializeField] private Button _spinButton;
         [SerializeField] private Button _newGameButton;
         [SerializeField] private Button _settingsButton;
+        [SerializeField] private Button _recordsButton;
         [SerializeField] private Button _soundButton;
         [SerializeField] private Slider _volumeSlider;
         [SerializeField] private Sprite _soundOnSprite;
@@ -40,6 +41,7 @@ namespace SlotGame
         public event Action SpinClicked;
         public event Action NewGameClicked;
         public event Action SettingsClicked;
+        public event Action RecordsClicked;
         public event Action SoundClicked;
         public event Action<float> VolumeChanged;
 
@@ -51,6 +53,7 @@ namespace SlotGame
             _spinButton.onClick.AddListener(() => SpinClicked?.Invoke());
             _newGameButton.onClick.AddListener(() => NewGameClicked?.Invoke());
             _settingsButton.onClick.AddListener(() => SettingsClicked?.Invoke());
+            _recordsButton.onClick.AddListener(() => RecordsClicked?.Invoke());
             _soundButton.onClick.AddListener(() => SoundClicked?.Invoke());
             _volumeSlider.onValueChanged.AddListener(volume => VolumeChanged?.Invoke(volume));
         }
@@ -111,6 +114,7 @@ namespace SlotGame
             _spinButton.interactable = !isPlaying;
             _newGameButton.interactable = !isPlaying;
             _settingsButton.interactable = !isPlaying;
+            _recordsButton.interactable = !isPlaying;
         }
 
         /// <summary>Counts the win up while adding it to the balance on screen.</summary>
