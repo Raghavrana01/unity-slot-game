@@ -27,7 +27,35 @@ namespace SlotGame.Tests
         [Test]
         public void ReturnToPlayer_IsJustUnderOneHundredPercent()
         {
-            Assert.That(TestRules.Create().ReturnToPlayer(), Is.EqualTo(0.957).Within(0.001));
+            SlotRules rules = TestRules.Create(TestRules.LossesPerSurprise);
+
+            Assert.That(rules.ReturnToPlayer(), Is.EqualTo(0.972).Within(0.001));
+        }
+
+        [Test]
+        public void PlayingMillionsOfSpins_MatchesTheCalculatedReturn()
+        {
+            const int PaidSpins = 3000000;
+            SlotRules rules = TestRules.Create(TestRules.LossesPerSurprise);
+            var machine = new SlotMachine(rules, new SeededRandomSource(seed: 1));
+            long bet = 0;
+            long paid = 0;
+            for (int spin = 0; spin < PaidSpins; spin++)
+            {
+                if (!machine.CanSpin)
+                {
+                    machine.Reset();
+                }
+
+                bet += machine.Bet;
+                do
+                {
+                    paid += machine.Spin().Payout;
+                }
+                while (machine.HasFreeSpins);
+            }
+
+            Assert.That((double)paid / bet, Is.EqualTo(rules.ReturnToPlayer()).Within(0.015));
         }
 
         [Test]

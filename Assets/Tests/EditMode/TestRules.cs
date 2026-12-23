@@ -16,14 +16,20 @@ namespace SlotGame.Tests
         public const int BarStop = 3;
         public const int SevenStop = 7;
 
-        public static SlotRules Create()
+        public const int LossesPerSurprise = 40;
+
+        /// <param name="lossesPerSurprise">
+        /// Off by default, so tests with a prepared list of numbers only need to list the reel stops.
+        /// The real game uses <see cref="LossesPerSurprise"/>.
+        /// </param>
+        public static SlotRules Create(int lossesPerSurprise = 0)
         {
             return new SlotRules(
                 symbols: new[]
                 {
                     new SymbolRule(payoutMultiplier: 5),
                     new SymbolRule(payoutMultiplier: 8, freeSpins: 3),
-                    new SymbolRule(payoutMultiplier: 20),
+                    new SymbolRule(payoutMultiplier: 15),
                     new SymbolRule(payoutMultiplier: 100)
                 },
                 reelStrip: new[]
@@ -34,7 +40,10 @@ namespace SlotGame.Tests
                 bets: new[] { 10, 50, 100 },
                 reelCount: 3,
                 startingBalance: 1000,
-                freeSpinMultiplier: 2);
+                freeSpinMultiplier: 2,
+                maxDoubles: 5,
+                bonuses: new BonusRules(
+                    maxStreakMultiplier: 3, lossesPerSurprise, surprises: new[] { 1, 1, 1, 1, 1, 1, 2, 2, 2, 5 }));
         }
     }
 }

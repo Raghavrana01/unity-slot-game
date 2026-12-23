@@ -18,6 +18,11 @@ namespace SlotGame.Core
         public int StartingBalance { get; }
         public int FreeSpinMultiplier { get; }
 
+        /// <summary>Most times in a row that one win can be doubled.</summary>
+        public int MaxDoubles { get; }
+
+        public BonusRules Bonuses { get; }
+
         public IReadOnlyList<SymbolRule> Symbols => _symbols;
 
         /// <summary>Symbol index at each stop. Every reel uses the same strip.</summary>
@@ -31,7 +36,9 @@ namespace SlotGame.Core
             IEnumerable<int> bets,
             int reelCount,
             int startingBalance,
-            int freeSpinMultiplier)
+            int freeSpinMultiplier,
+            int maxDoubles,
+            BonusRules bonuses)
         {
             _symbols = symbols.ToArray();
             _reelStrip = reelStrip.ToArray();
@@ -39,6 +46,8 @@ namespace SlotGame.Core
             ReelCount = reelCount;
             StartingBalance = startingBalance;
             FreeSpinMultiplier = freeSpinMultiplier;
+            MaxDoubles = maxDoubles;
+            Bonuses = bonuses ?? throw new ArgumentNullException(nameof(bonuses));
 
             Validate();
         }
@@ -50,6 +59,22 @@ namespace SlotGame.Core
             return stops.All(stop => _reelStrip[stop] == firstSymbol);
         }
 
+        /// <summary>
+        /// True when every reel but the last matches and the symbol they needed sits right above or
+        /// below the pay line. This only describes a result that was already picked at random.
+        /// </summary>
+        public bool IsNearMiss(IReadOnlyList<int> stops)
+        {
+            int neededSymbol = _reelStrip[stops[0]];
+            int lastStop = stops[stops.Count - 1];
+            int above = _reelStrip[(lastStop + 1) % _reelStrip.Length];
+            int below = _reelStrip[(lastStop + _reelStrip.Length - 1) % _reelStrip.Length];
+
+            return !IsWin(stops)
+                && stops.Take(stops.Count - 1).All(stop => _reelStrip[stop] == neededSymbol)
+                && (above == neededSymbol || below == neededSymbol);
+        }
+
         /// <summary>Chance, from 0 to 1, that one spin fills the pay line with this symbol.</summary>
         public double WinChance(int symbolIndex)
         {
@@ -58,23 +83,29 @@ namespace SlotGame.Core
         }
 
         /// <summary>
-        /// Average share of each bet the machine pays back over many spins, free spins included.
+        /// Average share of each bet the machine pays back over many spins, with free spins, streak
+        /// bonuses and surprises included.
+        /// Double or nothing does not change it, because that is an even 50:50 bet.
         /// </summary>
         public double ReturnToPlayer()
         {
             double paidPerSpin = 0;
             double freeSpinsPerSpin = 0;
+            double winChance = 0;
             for (int symbol = 0; symbol < _symbols.Length; symbol++)
             {
                 double chance = WinChance(symbol);
+                winChance += chance;
                 paidPerSpin += chance * _symbols[symbol].PayoutMultiplier;
                 freeSpinsPerSpin += chance * _symbols[symbol].FreeSpins;
             }
 
+            double streakBonus = Bonuses.AverageStreakBonus(winChance);
+
             // A free spin pays FreeSpinMultiplier times as much and can award more free spins, so
-            //   freeSpinValue = paidPerSpin * FreeSpinMultiplier + freeSpinsPerSpin * freeSpinValue
-            double freeSpinValue = paidPerSpin * FreeSpinMultiplier / (1 - freeSpinsPerSpin);
-            return paidPerSpin + freeSpinsPerSpin * freeSpinValue;
+            //   freeSpinValue = paidPerSpin * FreeSpinMultiplier + streakBonus + freeSpinsPerSpin * freeSpinValue
+            double freeSpinValue = (paidPerSpin * FreeSpinMultiplier + streakBonus) / (1 - freeSpinsPerSpin);
+            return paidPerSpin + streakBonus + Bonuses.AverageSurprise(winChance) + freeSpinsPerSpin * freeSpinValue;
         }
 
         private void Validate()
@@ -89,7 +120,7 @@ namespace SlotGame.Core
                 throw new ArgumentException("The reel strip refers to a symbol that does not exist.");
             }
 
-            if (_bets[0] <= 0 || ReelCount <= 0 || StartingBalance < 0 || FreeSpinMultiplier <= 0)
+            if (_bets[0] <= 0 || ReelCount <= 0 || StartingBalance < 0 || FreeSpinMultiplier <= 0 || MaxDoubles < 0)
             {
                 throw new ArgumentException("Bets, reel count and free spin multiplier must be above zero.");
             }

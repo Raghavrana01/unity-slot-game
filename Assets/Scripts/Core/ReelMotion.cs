@@ -9,12 +9,12 @@ namespace SlotGame.Core
     /// </summary>
     public readonly struct ReelMotion
     {
-        // Share of the spin time spent speeding up and slowing down.
+        // Share of the spin time spent speeding up.
         private const double SpeedUpShare = 0.15;
-        private const double SlowDownShare = 0.40;
 
         private readonly double _start;
         private readonly double _distance;
+        private readonly double _slowDownShare;
 
         public double Duration { get; }
 
@@ -23,11 +23,18 @@ namespace SlotGame.Core
         /// <param name="stopCount">Number of stops on the strip.</param>
         /// <param name="fullTurns">Whole turns to make before landing.</param>
         /// <param name="duration">Length of the spin in seconds.</param>
-        public ReelMotion(double start, int targetStop, int stopCount, int fullTurns, double duration)
+        /// <param name="slowDownShare">Share of the spin time spent slowing down. More of it builds suspense.</param>
+        public ReelMotion(
+            double start, int targetStop, int stopCount, int fullTurns, double duration, double slowDownShare = 0.4)
         {
             if (stopCount <= 0 || duration <= 0)
             {
                 throw new ArgumentException("A reel needs at least one stop and a spin time above zero.");
+            }
+
+            if (slowDownShare <= 0 || slowDownShare > 1 - SpeedUpShare)
+            {
+                throw new ArgumentOutOfRangeException(nameof(slowDownShare));
             }
 
             double stepsToTarget = (targetStop - start) % stopCount;
@@ -39,6 +46,7 @@ namespace SlotGame.Core
             _start = start;
             _distance = stepsToTarget + fullTurns * stopCount;
             Duration = duration;
+            _slowDownShare = slowDownShare;
         }
 
         public double PositionAt(double time)
@@ -48,23 +56,23 @@ namespace SlotGame.Core
 
         // Distance covered (0 to 1) after a share of the time (0 to 1). This is the area under a
         // speed graph shaped like a trapezium: a ramp up, a flat top and a ramp down.
-        private static double Progress(double t)
+        private double Progress(double t)
         {
             // The whole area must equal 1, which fixes the height of the flat top.
-            const double TopSpeed = 1 / (1 - SpeedUpShare / 2 - SlowDownShare / 2);
+            double topSpeed = 1 / (1 - SpeedUpShare / 2 - _slowDownShare / 2);
 
             if (t < SpeedUpShare)
             {
-                return TopSpeed * t * t / (2 * SpeedUpShare);
+                return topSpeed * t * t / (2 * SpeedUpShare);
             }
 
-            if (t < 1 - SlowDownShare)
+            if (t < 1 - _slowDownShare)
             {
-                return TopSpeed * (t - SpeedUpShare / 2);
+                return topSpeed * (t - SpeedUpShare / 2);
             }
 
             double timeLeft = 1 - t;
-            return 1 - TopSpeed * timeLeft * timeLeft / (2 * SlowDownShare);
+            return 1 - topSpeed * timeLeft * timeLeft / (2 * _slowDownShare);
         }
     }
 }

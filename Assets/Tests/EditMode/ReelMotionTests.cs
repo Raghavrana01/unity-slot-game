@@ -22,11 +22,12 @@ namespace SlotGame.Tests
             }
         }
 
-        [Test]
-        public void Reel_NeverJumpsOrRunsBackwards()
+        [TestCase(0.4)]
+        [TestCase(0.75)]
+        public void Reel_NeverJumpsOrRunsBackwards(double slowDownShare)
         {
             const int Frames = 600;
-            var motion = new ReelMotion(3, 9, StopCount, fullTurns: 2, duration: 2);
+            var motion = new ReelMotion(3, 9, StopCount, fullTurns: 2, duration: 2, slowDownShare);
             double previous = motion.PositionAt(0);
             double previousStep = 0;
 
