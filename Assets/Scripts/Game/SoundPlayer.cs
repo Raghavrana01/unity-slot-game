@@ -10,6 +10,9 @@ namespace SlotGame
         // Sounds heard on every spin change pitch a little each time, so they do not wear on the ear.
         private const float PitchChange = 0.05f;
         private const float ReelFadeSeconds = 0.2f;
+        // Each double in a row moves the win tune up by a semitone.
+        private const float Semitone = 1.0595f;
+        private const int BarsInReelTune = 4;
 
         [SerializeField] private AudioSource _effects;
         [SerializeField] private AudioSource _repeated;
@@ -18,7 +21,8 @@ namespace SlotGame
         [Header("Reels")]
         [SerializeField] private AudioClip _buttonClick;
         [SerializeField] private AudioClip _leverPull;
-        [SerializeField] private AudioClip _reelStop;
+        [Tooltip("One for each reel, left to right. Their bells climb a chord.")]
+        [SerializeField] private AudioClip[] _reelStops;
         [SerializeField] private AudioClip _suspense;
         [SerializeField] private AudioClip _nearMiss;
 
@@ -37,6 +41,7 @@ namespace SlotGame
         [SerializeField] private AudioClip _cardFlip;
 
         private float _reelTarget;
+        private int _bar;
 
         public bool IsOn { get; private set; } = true;
 
@@ -45,10 +50,11 @@ namespace SlotGame
 
         public void PlayButtonClick() => _effects.PlayOneShot(_buttonClick);
         public void PlayLeverPull() => PlayRepeated(_leverPull);
-        public void PlayReelStop() => PlayRepeated(_reelStop);
+        public void PlayReelStop(int reel) => _effects.PlayOneShot(_reelStops[reel % _reelStops.Length]);
         public void PlaySuspense() => _effects.PlayOneShot(_suspense);
         public void PlayNearMiss() => _effects.PlayOneShot(_nearMiss);
         public void PlayWin() => _effects.PlayOneShot(_win);
+        public void PlayDoubled(int winsInARow) => PlayAtPitch(_win, Mathf.Pow(Semitone, winsInARow));
         public void PlayFreeSpins() => _effects.PlayOneShot(_freeSpins);
         public void PlayJackpot() => _effects.PlayOneShot(_jackpot);
         public void PlayCoins() => _effects.PlayOneShot(_coins);
@@ -64,8 +70,11 @@ namespace SlotGame
             _reelTarget = 1f;
             if (!_reelLoop.isPlaying)
             {
+                // The next spin starts on the next bar, so the tune moves on instead of repeating its first notes.
                 _reelLoop.volume = 0f;
+                _reelLoop.time = _reelLoop.clip.length * _bar / BarsInReelTune;
                 _reelLoop.Play();
+                _bar = (_bar + 1) % BarsInReelTune;
             }
         }
 
@@ -107,7 +116,12 @@ namespace SlotGame
 
         private void PlayRepeated(AudioClip clip)
         {
-            _repeated.pitch = Random.Range(1f - PitchChange, 1f + PitchChange);
+            PlayAtPitch(clip, Random.Range(1f - PitchChange, 1f + PitchChange));
+        }
+
+        private void PlayAtPitch(AudioClip clip, float pitch)
+        {
+            _repeated.pitch = pitch;
             _repeated.PlayOneShot(clip);
         }
 

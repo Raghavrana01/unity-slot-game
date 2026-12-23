@@ -53,6 +53,7 @@ namespace SlotGame
             Color color = winsInARow % 2 == 0 ? Pink : Cyan;
             _lights.Excite(3f);
             _edge.Show(color, 1.6f);
+            _sounds.PlayDoubled(winsInARow);
             _sounds.PlayCoins();
             Explode($"X{1 << winsInARow}", color, 30 * winsInARow, 9f * winsInARow);
         }
