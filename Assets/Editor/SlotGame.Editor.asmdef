@@ -1,0 +1,12 @@
+{
+    "name": "SlotGame.Editor",
+    "rootNamespace": "SlotGame.EditorTools",
+    "references": [
+        "SlotGame",
+        "SlotGame.Core",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": true
+}
