@@ -76,6 +76,16 @@ namespace SlotGame
             _banner.Show(words, Cyan);
         }
 
+        /// <summary>The better the slice, the more coins. The wheel itself shows the prize in words.</summary>
+        public void WheelPrize(int multiple)
+        {
+            _lights.Excite(2f);
+            _coins.Burst(15 + 12 * multiple);
+            _edge.Show(Gold, 1.6f);
+            _sounds.PlayWheelPrize();
+            _sounds.PlayCoins();
+        }
+
         /// <summary>The player earned a fresh stack of chips.</summary>
         public void Comeback()
         {

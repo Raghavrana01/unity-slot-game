@@ -28,16 +28,16 @@ namespace SlotGame.Tests
         [Test]
         public void ReturnToPlayer_IsJustUnderOneHundredPercent()
         {
-            SlotRules rules = TestRules.Create(TestRules.LossesPerSurprise);
+            SlotRules rules = TestRules.CreateFullGame();
 
-            Assert.That(rules.ReturnToPlayer(), Is.EqualTo(0.972).Within(0.001));
+            Assert.That(rules.ReturnToPlayer(), Is.EqualTo(0.980).Within(0.001));
         }
 
         [Test]
         public void PlayingMillionsOfSpins_MatchesTheCalculatedReturn()
         {
             const int PaidSpins = 3000000;
-            SlotRules rules = TestRules.Create(TestRules.LossesPerSurprise);
+            SlotRules rules = TestRules.CreateFullGame();
             var test = new OddsTest(rules, new SeededRandomSource(seed: 1));
 
             test.Play(PaidSpins);
@@ -51,7 +51,7 @@ namespace SlotGame.Tests
         {
             // 300 tests with different random numbers. About 95% should land inside their own margin.
             const int Tests = 300;
-            SlotRules rules = TestRules.Create(TestRules.LossesPerSurprise);
+            SlotRules rules = TestRules.CreateFullGame();
             int inside = 0;
             for (int seed = 0; seed < Tests; seed++)
             {

@@ -11,8 +11,8 @@ namespace SlotGame.Tests
         private const int Tails = 0;
         private const int Heads = 1;
 
-        // Three cherries at the smallest bet: 1,000 - 10 + 50 = 1,040 credits and a pot of 50.
-        private static SlotMachine MachineWithPotOfFifty(params int[] nextNumbers)
+        // Three cherries at the smallest bet: 1,000 - 10 + 40 = 1,030 credits and a pot of 40.
+        private static SlotMachine MachineWithPotOfForty(params int[] nextNumbers)
         {
             int[] cherries = { TestRules.CherryStop, TestRules.CherryStop, TestRules.CherryStop };
             var random = new FixedRandomSource(cherries.Concat(nextNumbers).ToArray());
@@ -45,24 +45,24 @@ namespace SlotGame.Tests
                 TestRules.CherryStop, TestRules.CherryStop, TestRules.CherryStop));
             machine.Spin(allIn: true);
 
-            Assert.That(machine.Spin().SymbolPayout, Is.EqualTo(1000 * 5 * 2));
-            Assert.That(machine.Pot, Is.EqualTo(8000 + 10000 + 1000), "bells, cherries and a streak of two");
+            Assert.That(machine.Spin().SymbolPayout, Is.EqualTo(1000 * 4 * 2));
+            Assert.That(machine.Pot, Is.EqualTo(8000 + 8000 + 1000), "bells, cherries and a streak of two");
         }
 
         [Test]
         public void WinningTheFlip_DoublesThePot()
         {
-            SlotMachine machine = MachineWithPotOfFifty(Heads);
+            SlotMachine machine = MachineWithPotOfForty(Heads);
 
             Assert.That(machine.DoubleOrNothing(), Is.True);
-            Assert.That(machine.Pot, Is.EqualTo(100));
-            Assert.That(machine.Balance, Is.EqualTo(1090));
+            Assert.That(machine.Pot, Is.EqualTo(80));
+            Assert.That(machine.Balance, Is.EqualTo(1070));
         }
 
         [Test]
         public void LosingTheFlip_TakesOnlyThePot()
         {
-            SlotMachine machine = MachineWithPotOfFifty(Heads, Tails);
+            SlotMachine machine = MachineWithPotOfForty(Heads, Tails);
             machine.DoubleOrNothing();
 
             Assert.That(machine.DoubleOrNothing(), Is.False);
@@ -74,36 +74,36 @@ namespace SlotGame.Tests
         [Test]
         public void KeepingThePot_EndsTheRound()
         {
-            SlotMachine machine = MachineWithPotOfFifty();
+            SlotMachine machine = MachineWithPotOfForty();
             machine.KeepPot();
 
-            Assert.That(machine.Balance, Is.EqualTo(1040));
+            Assert.That(machine.Balance, Is.EqualTo(1030));
             Assert.Throws<InvalidOperationException>(() => machine.DoubleOrNothing());
         }
 
         [Test]
         public void OneWin_CanBeDoubledFiveTimesAtMost()
         {
-            SlotMachine machine = MachineWithPotOfFifty(Heads, Heads, Heads, Heads, Heads);
+            SlotMachine machine = MachineWithPotOfForty(Heads, Heads, Heads, Heads, Heads);
             for (int i = 0; i < 5; i++)
             {
                 machine.DoubleOrNothing();
             }
 
-            Assert.That(machine.Pot, Is.EqualTo(50 * 32));
+            Assert.That(machine.Pot, Is.EqualTo(40 * 32));
             Assert.That(machine.CanDouble, Is.False);
         }
 
         [Test]
         public void ANewSpin_PutsTheOldPotOutOfReach()
         {
-            SlotMachine machine = MachineWithPotOfFifty(
+            SlotMachine machine = MachineWithPotOfForty(
                 TestRules.SevenStop, TestRules.CherryStop, TestRules.CherryStop);
 
             machine.Spin();
 
             Assert.That(machine.Pot, Is.Zero);
-            Assert.That(machine.Balance, Is.EqualTo(1030));
+            Assert.That(machine.Balance, Is.EqualTo(1020));
         }
 
         [Test]

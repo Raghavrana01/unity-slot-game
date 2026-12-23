@@ -40,6 +40,10 @@ namespace SlotGame
         [SerializeField] private AudioClip _cardSlide;
         [SerializeField] private AudioClip _cardFlip;
 
+        [Header("Lucky wheel")]
+        [SerializeField] private AudioClip _wheelTick;
+        [SerializeField] private AudioClip _wheelPrize;
+
         private float _reelTarget;
         private int _bar;
 
@@ -64,6 +68,8 @@ namespace SlotGame
         public void PlayBust() => _effects.PlayOneShot(_bust);
         public void PlayCardSlide() => PlayRepeated(_cardSlide);
         public void PlayCardFlip() => _effects.PlayOneShot(_cardFlip);
+        public void PlayWheelTick() => PlayRepeated(_wheelTick);
+        public void PlayWheelPrize() => _effects.PlayOneShot(_wheelPrize);
 
         public void StartReelLoop()
         {

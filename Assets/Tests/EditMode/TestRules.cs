@@ -17,17 +17,18 @@ namespace SlotGame.Tests
         public const int SevenStop = 7;
 
         public const int LossesPerSurprise = 40;
+        public const int SpinsPerWheelTurn = 25;
 
         /// <param name="lossesPerSurprise">
         /// Off by default, so tests with a prepared list of numbers only need to list the reel stops.
-        /// The real game uses <see cref="LossesPerSurprise"/>.
         /// </param>
-        public static SlotRules Create(int lossesPerSurprise = 0)
+        /// <param name="spinsPerWheelTurn">Off by default for the same reason.</param>
+        public static SlotRules Create(int lossesPerSurprise = 0, int spinsPerWheelTurn = 0)
         {
             return new SlotRules(
                 symbols: new[]
                 {
-                    new SymbolRule(payoutMultiplier: 5),
+                    new SymbolRule(payoutMultiplier: 4),
                     new SymbolRule(payoutMultiplier: 8, freeSpins: 3),
                     new SymbolRule(payoutMultiplier: 15),
                     new SymbolRule(payoutMultiplier: 100)
@@ -43,7 +44,11 @@ namespace SlotGame.Tests
                 freeSpinMultiplier: 2,
                 maxDoubles: 5,
                 bonuses: new BonusRules(
-                    maxStreakMultiplier: 3, lossesPerSurprise, surprises: new[] { 1, 1, 1, 1, 1, 1, 2, 2, 2, 5 }));
+                    maxStreakMultiplier: 3, lossesPerSurprise, surprises: new[] { 1, 1, 1, 1, 1, 1, 2, 2, 2, 5 }),
+                wheel: new WheelRules(spinsPerWheelTurn, slices: new[] { 10, 1, 2, 1, 3, 1, 2, 1, 5, 1, 2, 1 }));
         }
+
+        /// <summary>Every rule of the real game switched on.</summary>
+        public static SlotRules CreateFullGame() => Create(LossesPerSurprise, SpinsPerWheelTurn);
     }
 }

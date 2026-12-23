@@ -25,6 +25,7 @@ namespace SlotGame
         [SerializeField] private ArtSwitcher _art;
         [SerializeField] private DoubleOrNothingView _double;
         [SerializeField] private AceChallengeView _ace;
+        [SerializeField] private WheelView _wheel;
         [SerializeField] private CasinoEffects _effects;
         [SerializeField] private SoundPlayer _sounds;
 
@@ -76,6 +77,7 @@ namespace SlotGame
 
             _paytable.Initialise(_config.Symbols);
             _oddsTest.Initialise(_machine.Rules, _random);
+            _wheel.Initialise(_machine.Rules.Wheel.SpinsPerTurn, _machine.Rules.Wheel.Slices);
             ShowArt();
 
             foreach (LeverView lever in _levers)
@@ -92,6 +94,7 @@ namespace SlotGame
             _hud.RecordsClicked += OpenRecords;
             _recordsView.Closed += _sounds.PlayButtonClick;
             _oddsTest.Started += _sounds.PlayButtonClick;
+            _wheel.PegPassed += _sounds.PlayWheelTick;
             _settings.ArtChosen += ChooseArt;
             _settings.Closed += _sounds.PlayButtonClick;
             _hud.SoundClicked += ToggleSound;
@@ -117,6 +120,7 @@ namespace SlotGame
             _hud.RecordsClicked -= OpenRecords;
             _recordsView.Closed -= _sounds.PlayButtonClick;
             _oddsTest.Started -= _sounds.PlayButtonClick;
+            _wheel.PegPassed -= _sounds.PlayWheelTick;
             _settings.ArtChosen -= ChooseArt;
             _settings.Closed -= _sounds.PlayButtonClick;
             _hud.SoundClicked -= ToggleSound;
@@ -143,7 +147,7 @@ namespace SlotGame
             StartCoroutine(_machine.CanSpin ? PlayRound(isAllIn: false) : PlayForNewChips());
         }
 
-        /// <summary>One paid spin, any free spins it wins, and the chance to double the win.</summary>
+        /// <summary>One paid spin, any free spins it wins, the chance to double the win, and the wheel if it is due.</summary>
         private IEnumerator PlayRound(bool isAllIn)
         {
             SetPlaying(true);
@@ -170,6 +174,11 @@ namespace SlotGame
             }
 
             SavedRecords.Save(_records);
+            if (_machine.IsWheelReady)
+            {
+                yield return TurnWheel(balanceAtStart);
+            }
+
             if (_machine.IsOutOfCredits)
             {
                 yield return new WaitForSeconds(1f);
@@ -177,6 +186,28 @@ namespace SlotGame
             }
 
             SetPlaying(false);
+        }
+
+        private IEnumerator TurnWheel(long balanceAtStart)
+        {
+            yield return new WaitForSeconds(0.8f);
+            SetReelsWinning(false);
+            long balanceBefore = _machine.Balance;
+            WheelResult result = _machine.SpinWheel();
+            yield return _wheel.WaitForStart();
+            _sounds.PlayButtonClick();
+            yield return _wheel.Turn(result.Slice);
+
+            int multiple = _machine.Rules.Wheel.Slices[result.Slice];
+            _wheel.ShowPrize(multiple, result.Prize);
+            _effects.WheelPrize(multiple);
+            yield return _hud.CountUpWin(balanceBefore, result.Prize, _winCountDuration);
+            yield return new WaitForSeconds(1.8f);
+
+            _wheel.Close();
+            _hud.ShowNet(_machine.Balance - balanceAtStart);
+            ShowWheelProgress();
+            _hud.ShowMessage($"THE WHEEL PAID {result.Prize:N0}");
         }
 
         /// <summary>Out of chips: the player wins a new stack by following the ace for three rounds.</summary>
@@ -249,6 +280,7 @@ namespace SlotGame
             // The balance already includes the win here, but the player must not see it yet.
             SpinResult result = _machine.Spin(isAllIn);
             _records.AddSpin(result);
+            ShowWheelProgress();
             long balanceBeforeWin = _machine.Balance - result.Payout;
             _hud.ShowBalance(balanceBeforeWin);
             _hud.ShowBet(result.Bet);
@@ -426,6 +458,14 @@ namespace SlotGame
             yield return _hud.CountUpWin(balanceBeforeWin, result.Payout, _winCountDuration);
         }
 
+        private void ShowWheelProgress()
+        {
+            if (_machine.Rules.Wheel.SpinsPerTurn > 0)
+            {
+                _hud.ShowSpinsToWheel(_machine.SpinsToWheel);
+            }
+        }
+
         private void SetReelsWinning(bool isWinning)
         {
             foreach (ReelView reel in _reels)
@@ -545,8 +585,9 @@ namespace SlotGame
             _hud.ShowBalance(_machine.Balance);
             _hud.ShowWin(0);
             _hud.ShowStreak(0);
+            ShowWheelProgress();
             _hud.ClearNet();
-            _hud.ShowMessage("PULL THE LEVER OR PRESS SPACE");
+            _hud.ShowMessage("PULL THE LEVER OR HOLD SPACE");
         }
     }
 }

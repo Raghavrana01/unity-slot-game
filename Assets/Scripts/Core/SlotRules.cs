@@ -22,6 +22,7 @@ namespace SlotGame.Core
         public int MaxDoubles { get; }
 
         public BonusRules Bonuses { get; }
+        public WheelRules Wheel { get; }
 
         public IReadOnlyList<SymbolRule> Symbols => _symbols;
 
@@ -38,7 +39,8 @@ namespace SlotGame.Core
             int startingBalance,
             int freeSpinMultiplier,
             int maxDoubles,
-            BonusRules bonuses)
+            BonusRules bonuses,
+            WheelRules wheel)
         {
             _symbols = symbols.ToArray();
             _reelStrip = reelStrip.ToArray();
@@ -48,6 +50,7 @@ namespace SlotGame.Core
             FreeSpinMultiplier = freeSpinMultiplier;
             MaxDoubles = maxDoubles;
             Bonuses = bonuses ?? throw new ArgumentNullException(nameof(bonuses));
+            Wheel = wheel ?? throw new ArgumentNullException(nameof(wheel));
 
             Validate();
         }
@@ -84,7 +87,7 @@ namespace SlotGame.Core
 
         /// <summary>
         /// Average share of each bet the machine pays back over many spins, with free spins, streak
-        /// bonuses and surprises included.
+        /// bonuses, surprises and the lucky wheel included.
         /// Double or nothing does not change it, because that is an even 50:50 bet.
         /// </summary>
         public double ReturnToPlayer()
@@ -105,7 +108,11 @@ namespace SlotGame.Core
             // A free spin pays FreeSpinMultiplier times as much and can award more free spins, so
             //   freeSpinValue = paidPerSpin * FreeSpinMultiplier + streakBonus + freeSpinsPerSpin * freeSpinValue
             double freeSpinValue = (paidPerSpin * FreeSpinMultiplier + streakBonus) / (1 - freeSpinsPerSpin);
-            return paidPerSpin + streakBonus + Bonuses.AverageSurprise(winChance) + freeSpinsPerSpin * freeSpinValue;
+            return paidPerSpin
+                + streakBonus
+                + freeSpinsPerSpin * freeSpinValue
+                + Bonuses.AverageSurprise(winChance)
+                + Wheel.AveragePerSpin();
         }
 
         private void Validate()

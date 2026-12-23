@@ -3,14 +3,16 @@ using System;
 namespace SlotGame.Core
 {
     /// <summary>
-    /// The game itself, without any graphics: balance, bet, spins and double or
-    /// nothing. It knows nothing about Unity, which keeps the money logic easy to test.
+    /// The game itself, without any graphics: balance, bet, spins, double or nothing and
+    /// the lucky wheel. It knows nothing about Unity, which keeps the money logic easy to test.
     /// </summary>
     public sealed class SlotMachine
     {
         private readonly IRandomSource _random;
         private int _betIndex;
         private long _roundBet;
+        private int _wheelSpins;
+        private long _wheelBets;
 
         public SlotRules Rules { get; }
         public long Balance { get; private set; }
@@ -28,12 +30,18 @@ namespace SlotGame.Core
         // Free spins are played at the bet that won them.
         public long Bet => HasFreeSpins ? _roundBet : Rules.Bets[_betIndex];
         public bool HasFreeSpins => FreeSpinsLeft > 0;
-        public bool CanSpin => HasFreeSpins || Balance >= Bet;
-        public bool CanGoAllIn => !HasFreeSpins && Balance > 0;
+        public bool CanSpin => HasFreeSpins || (!IsWheelReady && Balance >= Bet);
+        public bool CanGoAllIn => !HasFreeSpins && !IsWheelReady && Balance > 0;
         public bool CanDouble => Pot > 0 && !HasFreeSpins && DoublesWon < Rules.MaxDoubles;
 
+        /// <summary>True when the player has earned a turn of the wheel. It comes before the next paid spin.</summary>
+        public bool IsWheelReady => !HasFreeSpins && Rules.Wheel.SpinsPerTurn > 0 && SpinsToWheel == 0;
+
+        /// <summary>Paid spins still needed for a turn of the wheel.</summary>
+        public int SpinsToWheel => Rules.Wheel.SpinsPerTurn - _wheelSpins;
+
         /// <summary>True when even the smallest bet costs more than the player has left.</summary>
-        public bool IsOutOfCredits => !HasFreeSpins && Balance < Rules.Bets[0];
+        public bool IsOutOfCredits => !HasFreeSpins && !IsWheelReady && Balance < Rules.Bets[0];
 
         public bool CanRaiseBet => !HasFreeSpins
             && _betIndex < Rules.Bets.Count - 1
@@ -48,7 +56,10 @@ namespace SlotGame.Core
             Reset();
         }
 
-        /// <summary>Starts a new game with the opening balance and the smallest bet.</summary>
+        /// <summary>
+        /// Starts a new game with the opening balance and the smallest bet. Progress towards the wheel
+        /// stays, because the player has already paid for those spins.
+        /// </summary>
         public void Reset()
         {
             Balance = Rules.StartingBalance;
@@ -90,7 +101,7 @@ namespace SlotGame.Core
         {
             if (allIn ? !CanGoAllIn && !HasFreeSpins : !CanSpin)
             {
-                throw new InvalidOperationException("Not enough credits for this bet.");
+                throw new InvalidOperationException("Not enough credits for this bet, or the wheel comes first.");
             }
 
             bool isFreeSpin = HasFreeSpins;
@@ -103,6 +114,8 @@ namespace SlotGame.Core
                 KeepPot();
                 _roundBet = allIn ? Balance : Bet;
                 Balance -= _roundBet;
+                _wheelSpins++;
+                _wheelBets += _roundBet;
             }
 
             SpinResult result = Score(PickStops(), isFreeSpin);
@@ -140,6 +153,22 @@ namespace SlotGame.Core
             }
 
             return isWin;
+        }
+
+        /// <summary>Turns the wheel. As with the reels, the outcome is final before anything moves.</summary>
+        public WheelResult SpinWheel()
+        {
+            if (!IsWheelReady)
+            {
+                throw new InvalidOperationException("The wheel has not been earned yet.");
+            }
+
+            int slice = _random.Next(Rules.Wheel.Slices.Count);
+            var result = new WheelResult(slice, Rules.Wheel.Prize(slice, _wheelBets));
+            Balance += result.Prize;
+            _wheelSpins = 0;
+            _wheelBets = 0;
+            return result;
         }
 
         /// <summary>Ends the round. The pot is safe in the balance and can no longer be risked.</summary>

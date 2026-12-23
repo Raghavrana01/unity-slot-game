@@ -48,7 +48,7 @@ namespace SlotGame.Core
             CalculatedReturn = rules.ReturnToPlayer();
         }
 
-        /// <summary>Plays paid spins at the smallest bet, each with any free spins it wins.</summary>
+        /// <summary>Plays paid spins at the smallest bet, each with any free spins and turns of the wheel it wins.</summary>
         public void Play(int paidSpins)
         {
             for (int i = 0; i < paidSpins; i++)
@@ -65,6 +65,11 @@ namespace SlotGame.Core
                     paid += _machine.Spin().Payout;
                 }
                 while (_machine.HasFreeSpins);
+
+                if (_machine.IsWheelReady)
+                {
+                    paid += _machine.SpinWheel().Prize;
+                }
 
                 double share = (double)paid / bet;
                 _sum += share;

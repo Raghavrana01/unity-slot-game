@@ -15,5 +15,5 @@ MonoBehaviour:
   _sprite: {fileID: 21300000, guid: 0ca4324e67a654249a85951480e72b84, type: 3}
   _blurredSprite: {fileID: 21300000, guid: cdc121742fbd1604a831976c98d48787, type: 3}
   _originalSprite: {fileID: 21300000, guid: f0872ff035d9df34581172a108cf1895, type: 3}
-  _payoutMultiplier: 5
+  _payoutMultiplier: 4
   _freeSpins: 0

@@ -19,7 +19,7 @@ namespace SlotGame
         [SerializeField] private TMP_Text _streakText;
         [SerializeField] private TMP_Text _messageText;
         [Tooltip("Shown in place of the streak when there is none.")]
-        [SerializeField] private GameObject _tip;
+        [SerializeField] private TMP_Text _wheelText;
         [SerializeField] private Button _lowerBetButton;
         [SerializeField] private Button _raiseBetButton;
         [SerializeField] private Button _allInButton;
@@ -95,7 +95,13 @@ namespace SlotGame
         {
             bool isStreak = streak >= 2;
             _streakText.text = isStreak ? $"<size=48%><color=#D8A8DC>STREAK</color></size>\n{streak} IN A ROW" : "";
-            _tip.SetActive(!isStreak);
+            _wheelText.gameObject.SetActive(!isStreak);
+        }
+
+        public void ShowSpinsToWheel(int spins)
+        {
+            string left = spins == 1 ? "1 SPIN" : $"{spins} SPINS";
+            _wheelText.text = $"<size=60%><color=#D8A8DC>LUCKY WHEEL IN</color></size>\n{left}";
         }
 
         public void ShowSound(bool isOn, float volume)

@@ -71,7 +71,7 @@ namespace SlotGame.Tests
 
             Assert.That(bells.FreeSpinsAwarded, Is.EqualTo(3));
             Assert.That(freeSpin.WasFreeSpin, Is.True);
-            Assert.That(freeSpin.SymbolPayout, Is.EqualTo(10 * 5 * 2));
+            Assert.That(freeSpin.SymbolPayout, Is.EqualTo(10 * 4 * 2));
             Assert.That(machine.Balance, Is.EqualTo(balanceAfterBells + freeSpin.Payout));
             Assert.That(machine.FreeSpinsLeft, Is.EqualTo(2));
         }

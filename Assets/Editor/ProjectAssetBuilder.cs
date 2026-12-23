@@ -24,6 +24,7 @@ namespace SlotGame.EditorTools
         public const string DoublePrefabPath = "Assets/Prefabs/DoubleOrNothing.prefab";
         public const string CoinPrefabPath = "Assets/Prefabs/Coin.prefab";
         public const string AcePrefabPath = "Assets/Prefabs/AceChallenge.prefab";
+        public const string WheelPrefabPath = "Assets/Prefabs/LuckyWheel.prefab";
         public const string SettingsPrefabPath = "Assets/Prefabs/Settings.prefab";
         public const string RecordsPrefabPath = "Assets/Prefabs/Records.prefab";
         public const string FloatingLightPrefabPath = "Assets/Prefabs/FloatingLight.prefab";
@@ -64,6 +65,7 @@ namespace SlotGame.EditorTools
             CreatePopupPrefab();
             CreateDoublePrefab();
             CreateAcePrefab();
+            CreateWheelPrefab();
             CreateSettingsPrefab();
             CreateRecordsPrefab();
             CreateCoinPrefab();
@@ -209,7 +211,7 @@ namespace SlotGame.EditorTools
 
         private static void CreateConfig()
         {
-            SymbolDefinition cherry = CreateSymbol("Cherry", payout: 5, freeSpins: 0);
+            SymbolDefinition cherry = CreateSymbol("Cherry", payout: 4, freeSpins: 0);
             SymbolDefinition bell = CreateSymbol("Bell", payout: 8, freeSpins: 3);
             SymbolDefinition bar = CreateSymbol("Bar", payout: 15, freeSpins: 0);
             SymbolDefinition seven = CreateSymbol("Seven", payout: 100, freeSpins: 0);
@@ -231,6 +233,8 @@ namespace SlotGame.EditorTools
             SetField(config, "_maxStreakMultiplier", 3);
             SetField(config, "_lossesPerSurprise", 40);
             SetField(config, "_surprises", new[] { 1, 1, 1, 1, 1, 1, 2, 2, 2, 5 });
+            SetField(config, "_spinsPerWheelTurn", 25);
+            SetField(config, "_wheelSlices", new[] { 10, 1, 2, 1, 3, 1, 2, 1, 5, 1, 2, 1 });
         }
 
         private static SymbolDefinition CreateSymbol(string name, int payout, int freeSpins)
@@ -485,6 +489,41 @@ namespace SlotGame.EditorTools
             SetField(view, "_lampOn", new Color(1f, 0.82f, 0.35f));
             SetField(view, "_lampOff", new Color(0.32f, 0.22f, 0.4f));
             SavePrefab(cover.gameObject, AcePrefabPath);
+        }
+
+        private static void CreateWheelPrefab()
+        {
+            const float TextX = -500f;
+            var wheelPosition = new Vector2(380f, 0f);
+            var wheelSize = Vector2.one * 1000f;
+            Image cover = CreateImage("LuckyWheel", null, Vector2.zero, Vector2.zero, null);
+            StretchToParent(cover.rectTransform);
+            cover.color = new Color(0.03f, 0f, 0.06f, 0.92f);
+            cover.raycastTarget = true;
+            Transform root = cover.transform;
+
+            // The disc turns under a frame that stays still.
+            Image disc = CreateImage("Disc", root, wheelPosition, wheelSize, LoadSprite("Casino/WheelDisc"));
+            CreateImage("Frame", root, wheelPosition, wheelSize, LoadSprite("Casino/WheelFrame"));
+            TMP_Text label = CreateText("Prize", root, Vector2.zero, new Vector2(140f, 80f), 66f, Color.white);
+            label.font = DisplayFont;
+            label.gameObject.SetActive(false);
+
+            TMP_Text title = CreateText("Title", root, new Vector2(TextX, 200f), new Vector2(760f, 340f), 150f, Gold);
+            title.font = DisplayFont;
+            title.fontSharedMaterial = Load<Material>(BannerMaterialPath);
+            TMP_Text message = CreateText(
+                "Message", root, new Vector2(TextX, -40f), new Vector2(760f, 140f), 36f, new Color(1f, 0.87f, 0.95f));
+
+            var view = cover.gameObject.AddComponent<WheelView>();
+            SetField(view, "_disc", disc.rectTransform);
+            SetField(view, "_labelPrefab", label);
+            SetField(view, "_labelDistance", 280f);
+            SetField(view, "_titleText", title);
+            SetField(view, "_messageText", message);
+            SetField(view, "_startButton", CreatePictureButton(
+                "Start", root, new Vector2(TextX, -210f), new Vector2(480f, 128f), "Casino/ButtonSpin"));
+            SavePrefab(cover.gameObject, WheelPrefabPath);
         }
 
         private static void CreateSettingsPrefab()

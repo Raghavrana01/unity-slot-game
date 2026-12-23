@@ -83,6 +83,7 @@ namespace SlotGame.EditorTools
             var popup = CreateHidden<ConfirmPopup>(ProjectAssetBuilder.PopupPrefabPath, canvas);
             var doubleOrNothing = CreateHidden<DoubleOrNothingView>(ProjectAssetBuilder.DoublePrefabPath, canvas);
             var ace = CreateHidden<AceChallengeView>(ProjectAssetBuilder.AcePrefabPath, canvas);
+            var wheel = CreateHidden<WheelView>(ProjectAssetBuilder.WheelPrefabPath, canvas);
             var settings = CreateHidden<SettingsView>(ProjectAssetBuilder.SettingsPrefabPath, canvas);
             var records = CreateHidden<RecordsView>(ProjectAssetBuilder.RecordsPrefabPath, canvas);
             SoundPlayer sounds = CreateSounds();
@@ -104,6 +105,7 @@ namespace SlotGame.EditorTools
             SetField(controller, "_art", CreateArtSwitcher());
             SetField(controller, "_double", doubleOrNothing);
             SetField(controller, "_ace", ace);
+            SetField(controller, "_wheel", wheel);
             SetField(controller, "_effects", effects);
             SetField(controller, "_sounds", sounds);
 
@@ -338,8 +340,7 @@ namespace SlotGame.EditorTools
             var streakSize = new Vector2(240f, 110f);
             TMP_Text streak = CreateText("Streak", streakGroup, Vector2.zero, streakSize, 40f, new Color(0.6f, 0.92f, 1f))
                 .AddGlow("Cyan");
-            TMP_Text tip = CreateText(
-                "Tip", streakGroup, Vector2.zero, streakSize, 25f, SoftWhite, "Hold Space to\nkeep spinning");
+            TMP_Text wheel = CreateText("Wheel", streakGroup, Vector2.zero, streakSize, 34f, ChipGold).AddGlow("Gold");
 
             var hud = root.gameObject.AddComponent<HudView>();
             SetField(hud, "_balanceText", balance);
@@ -347,7 +348,7 @@ namespace SlotGame.EditorTools
             SetField(hud, "_winText", win);
             SetField(hud, "_netText", net);
             SetField(hud, "_streakText", streak);
-            SetField(hud, "_tip", tip.gameObject);
+            SetField(hud, "_wheelText", wheel);
             SetField(hud, "_messageText", message);
             SetField(hud, "_gainColor", GainGreen);
             SetField(hud, "_lowerBetButton",
@@ -507,6 +508,8 @@ namespace SlotGame.EditorTools
             SetField(sounds, "_bust", LoadClip("Bust"));
             SetField(sounds, "_cardSlide", LoadClip("CardSlide"));
             SetField(sounds, "_cardFlip", LoadClip("CardFlip"));
+            SetField(sounds, "_wheelTick", LoadClip("WheelTick"));
+            SetField(sounds, "_wheelPrize", LoadClip("WheelPrize"));
             return sounds;
         }
 

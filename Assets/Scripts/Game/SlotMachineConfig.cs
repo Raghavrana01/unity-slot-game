@@ -34,6 +34,12 @@ namespace SlotGame
         [Tooltip("Bet multipliers a surprise is picked from. Repeat one to make it more common.")]
         [SerializeField] private int[] _surprises = { 1, 1, 1, 1, 1, 1, 2, 2, 2, 5 };
 
+        [Header("Lucky wheel")]
+        [Tooltip("Paid spins for one turn of the wheel. Zero turns it off.")]
+        [SerializeField, Min(0)] private int _spinsPerWheelTurn = 25;
+        [Tooltip("Prizes clockwise from the top, as multiples of the average bet. The wheel picture has 12 slices.")]
+        [SerializeField] private int[] _wheelSlices = { 10, 1, 2, 1, 3, 1, 2, 1, 5, 1, 2, 1 };
+
         public IReadOnlyList<SymbolDefinition> Symbols => _symbols;
         public IReadOnlyList<SymbolDefinition> ReelStrip => _reelStrip;
         public int FreeSpinMultiplier => _freeSpinMultiplier;
@@ -48,7 +54,8 @@ namespace SlotGame
                 _startingBalance,
                 _freeSpinMultiplier,
                 _maxDoubles,
-                new BonusRules(_maxStreakMultiplier, _lossesPerSurprise, _surprises));
+                new BonusRules(_maxStreakMultiplier, _lossesPerSurprise, _surprises),
+                new WheelRules(_spinsPerWheelTurn, _wheelSlices));
         }
     }
 }
