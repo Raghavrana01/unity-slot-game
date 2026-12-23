@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using SlotGame.Core;
 
@@ -37,25 +38,29 @@ namespace SlotGame.Tests
         {
             const int PaidSpins = 3000000;
             SlotRules rules = TestRules.Create(TestRules.LossesPerSurprise);
-            var machine = new SlotMachine(rules, new SeededRandomSource(seed: 1));
-            long bet = 0;
-            long paid = 0;
-            for (int spin = 0; spin < PaidSpins; spin++)
-            {
-                if (!machine.CanSpin)
-                {
-                    machine.Reset();
-                }
+            var test = new OddsTest(rules, new SeededRandomSource(seed: 1));
 
-                bet += machine.Bet;
-                do
-                {
-                    paid += machine.Spin().Payout;
-                }
-                while (machine.HasFreeSpins);
+            test.Play(PaidSpins);
+
+            Assert.That(test.PaidSpins, Is.EqualTo(PaidSpins));
+            Assert.That(test.MeasuredReturn, Is.EqualTo(rules.ReturnToPlayer()).Within(0.015));
+        }
+
+        [Test]
+        public void OddsTest_SaysHowMuchLuckToExpect()
+        {
+            // 300 tests with different random numbers. About 95% should land inside their own margin.
+            const int Tests = 300;
+            SlotRules rules = TestRules.Create(TestRules.LossesPerSurprise);
+            int inside = 0;
+            for (int seed = 0; seed < Tests; seed++)
+            {
+                var test = new OddsTest(rules, new SeededRandomSource(seed));
+                test.Play(10000);
+                inside += Math.Abs(test.MeasuredReturn - test.CalculatedReturn) <= test.Margin ? 1 : 0;
             }
 
-            Assert.That((double)paid / bet, Is.EqualTo(rules.ReturnToPlayer()).Within(0.015));
+            Assert.That(inside / (double)Tests, Is.InRange(0.88, 0.99));
         }
 
         [Test]
