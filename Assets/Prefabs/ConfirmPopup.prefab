@@ -67,8 +67,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: fe7b5f162fd192d4191688f7fb2a0ecd, type: 2}
+  m_sharedMaterial: {fileID: -96937618177322804, guid: fe7b5f162fd192d4191688f7fb2a0ecd, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -98,7 +98,7 @@ MonoBehaviour:
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 1
+  m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
@@ -149,6 +149,7 @@ GameObject:
   - component: {fileID: 1468289656270278408}
   - component: {fileID: 2897953021170430189}
   - component: {fileID: 2672950364972877589}
+  - component: {fileID: 2632917935509878585}
   m_Layer: 0
   m_Name: Yes
   m_TagString: Untagged
@@ -257,6 +258,21 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2632917935509878585
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1682410705565504398}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50cb81cb16e5a5744bf3e14696e78ee3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SlotGame::SlotGame.ButtonMotion
+  _selectable: {fileID: 2672950364972877589}
+  _hoverScale: 1.05
+  _pressedScale: 0.95
 --- !u!1 &3507332382246170173
 GameObject:
   m_ObjectHideFlags: 0
@@ -326,7 +342,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 90d6bb91d53e6c841a6dacf76fad330c, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -395,7 +411,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0, a: 0.65}
+  m_Color: {r: 0.03, g: 0, b: 0.06, a: 0.78}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -439,6 +455,7 @@ GameObject:
   - component: {fileID: 613666060842080368}
   - component: {fileID: 514363259746167666}
   - component: {fileID: 9219804904184328992}
+  - component: {fileID: 1134152708209551270}
   m_Layer: 0
   m_Name: No
   m_TagString: Untagged
@@ -547,3 +564,18 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &1134152708209551270
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8832028295669729303}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50cb81cb16e5a5744bf3e14696e78ee3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SlotGame::SlotGame.ButtonMotion
+  _selectable: {fileID: 9219804904184328992}
+  _hoverScale: 1.05
+  _pressedScale: 0.95

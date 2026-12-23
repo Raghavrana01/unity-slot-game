@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1c97cbf239e58dc49a9a3097ffa0aaf3, type: 3}
   m_Name: Bar
   m_EditorClassIdentifier: SlotGame::SlotGame.SymbolDefinition
-  _sprite: {fileID: 21300000, guid: 715d79a99b48ff6419eb470b00b74d68, type: 3}
+  _sprite: {fileID: 21300000, guid: 5f95dd70e05fa0e488c830b4c227f0eb, type: 3}
+  _blurredSprite: {fileID: 21300000, guid: 2eb6311edf6d9a04fa668a64d74a409d, type: 3}
+  _originalSprite: {fileID: 21300000, guid: 715d79a99b48ff6419eb470b00b74d68, type: 3}
   _payoutMultiplier: 15
   _freeSpins: 0

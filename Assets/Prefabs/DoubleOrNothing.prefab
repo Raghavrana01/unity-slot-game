@@ -65,7 +65,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4e9297a4439c1104089a56cb0533d0e1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 3639540aba70e6a4fabd1885e885aad5, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -140,7 +140,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4e9297a4439c1104089a56cb0533d0e1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 3639540aba70e6a4fabd1885e885aad5, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -185,7 +185,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 20}
-  m_SizeDelta: {x: 180, y: 180}
+  m_SizeDelta: {x: 210, y: 210}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3961456757320556694
 CanvasRenderer:
@@ -292,8 +292,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: c4059cb1a2ab5a54d8d48d08806f57f7, type: 2}
+  m_sharedMaterial: {fileID: -898611712799980986, guid: c4059cb1a2ab5a54d8d48d08806f57f7, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -323,7 +323,7 @@ MonoBehaviour:
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 1
+  m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
@@ -374,6 +374,7 @@ GameObject:
   - component: {fileID: 8422007019118394273}
   - component: {fileID: 4968254965331178417}
   - component: {fileID: 1830549233001702058}
+  - component: {fileID: 2986756255043333423}
   m_Layer: 0
   m_Name: Yes
   m_TagString: Untagged
@@ -482,6 +483,21 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2986756255043333423
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3139353719086190622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50cb81cb16e5a5744bf3e14696e78ee3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SlotGame::SlotGame.ButtonMotion
+  _selectable: {fileID: 1830549233001702058}
+  _hoverScale: 1.05
+  _pressedScale: 0.95
 --- !u!1 &4702863686370008718
 GameObject:
   m_ObjectHideFlags: 0
@@ -547,7 +563,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4e9297a4439c1104089a56cb0533d0e1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 3639540aba70e6a4fabd1885e885aad5, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -622,7 +638,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4e9297a4439c1104089a56cb0533d0e1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 3639540aba70e6a4fabd1885e885aad5, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -697,7 +713,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4e9297a4439c1104089a56cb0533d0e1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 3639540aba70e6a4fabd1885e885aad5, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -782,7 +798,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 90d6bb91d53e6c841a6dacf76fad330c, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -803,6 +819,7 @@ GameObject:
   - component: {fileID: 1323648587167857981}
   - component: {fileID: 3435556523962547781}
   - component: {fileID: 3347205573391828698}
+  - component: {fileID: 27356341465206873}
   m_Layer: 0
   m_Name: No
   m_TagString: Untagged
@@ -911,6 +928,21 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &27356341465206873
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8827856158728537021}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50cb81cb16e5a5744bf3e14696e78ee3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SlotGame::SlotGame.ButtonMotion
+  _selectable: {fileID: 3347205573391828698}
+  _hoverScale: 1.05
+  _pressedScale: 0.95
 --- !u!1 &9010614595878032848
 GameObject:
   m_ObjectHideFlags: 0
@@ -971,7 +1003,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0, a: 0.65}
+  m_Color: {r: 0.03, g: 0, b: 0.06, a: 0.78}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1013,4 +1045,4 @@ MonoBehaviour:
   - {fileID: 4730793885297440671}
   - {fileID: 9023889671640070048}
   _lampOn: {r: 1, g: 0.78, b: 0.35, a: 1}
-  _lampOff: {r: 0.27, g: 0.24, b: 0.43, a: 1}
+  _lampOff: {r: 0.32, g: 0.22, b: 0.4, a: 1}

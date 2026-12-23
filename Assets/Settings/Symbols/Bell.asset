@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1c97cbf239e58dc49a9a3097ffa0aaf3, type: 3}
   m_Name: Bell
   m_EditorClassIdentifier: SlotGame::SlotGame.SymbolDefinition
-  _sprite: {fileID: 21300000, guid: 90e5cd9784192bb42946af1f2774ad78, type: 3}
+  _sprite: {fileID: 21300000, guid: 5f44785005551394d9423a2f4bdaad33, type: 3}
+  _blurredSprite: {fileID: 21300000, guid: 0a233125d14a5af41b92edd1acb6adec, type: 3}
+  _originalSprite: {fileID: 21300000, guid: 90e5cd9784192bb42946af1f2774ad78, type: 3}
   _payoutMultiplier: 8
   _freeSpins: 3
