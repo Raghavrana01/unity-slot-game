@@ -31,6 +31,7 @@ namespace SlotGame.EditorTools
         [MenuItem("Slot Game/Rebuild Assets and Scene")]
         public static void BuildAll()
         {
+            CreateFolders();
             ConfigureProject();
             ConfigureSprites();
             CreateConfig();
@@ -42,6 +43,17 @@ namespace SlotGame.EditorTools
             CreatePopupPrefab();
             AssetDatabase.SaveAssets();
             SceneBuilder.Build();
+        }
+
+        // Assets cannot be saved into a folder that does not exist yet.
+        private static void CreateFolders()
+        {
+            foreach (string folder in new[] { "Animations", "Prefabs", "Scenes" })
+            {
+                Directory.CreateDirectory($"Assets/{folder}");
+            }
+
+            AssetDatabase.Refresh();
         }
 
         private static void ConfigureProject()
